@@ -38,10 +38,13 @@ def sidebar() -> AppCase:
     wall_pen = s.checkbox("Tank-wall pressure penalty", value=False, key="wall_penalty",
                           help="charge closed PASSIVE/PARTIAL designs for extra wall mass at "
                                "P_vent; register values are provisional")
+    controller = s.slider("Cooler controller factor", 0.0, 1.4, 0.0, 0.1, key="controller_factor",
+                          help="controller mass as a fraction of cooler mass; Plachta & Kittel use 1.4")
     definition = s.radio("Crossover definition", ["fair", "report-1"], index=0, key="definition",
                          help="fair = max(vented, hold); report-1 = vented + hold")
     units = s.radio("Units", ["SI", "US"], index=0, horizontal=True, key="units")
     return AppCase(fluid=fluid, env=env, radius=float(radius), fill=float(fill),
                    days=float(days), p_vent=float(p_vent), surf_fraction=surf,
                    closures=tuple(closures), definition=definition, units=units,
-                   storage_margin=float(margin), wall_penalty=bool(wall_pen))
+                   storage_margin=float(margin), wall_penalty=bool(wall_pen),
+                   controller_factor=float(controller))

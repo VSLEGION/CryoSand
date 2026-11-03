@@ -389,14 +389,14 @@ Each item gets its control in the app when it lands.
   - strut scaling exponent
   - foam (SOFI) conductivity and thickness (needed for MHTB)
   - tank wall σ_allow, density, safety factor, minimum gauge, P_base
-- [ ] **Controller mass** m_ctrl = factor · m_cool. Tests: factor 0 reproduces the
+- [x] **Controller mass** m_ctrl = factor · m_cool. Tests: factor 0 reproduces the
       baseline; factor 1.4 with insulation fixed (n = 7 passive, n = 6 ZBO) gives 91.2 d.
 - [ ] **Radiator environment load**: q_net = ε_r·σ·(T_rad⁴ − T_sink⁴) − q_env,rad,
       with q_env,rad from the L0 functions using the radiator's α, ε and view factor.
       Option toggle. Tests: q_env,rad = 0 reproduces 413.4 W/m²; q_net ≤ 0 raises a
       clear error.
-- [ ] **Strut scaling**: G = G_ref·(r / r_ref)^k. Test: r = r_ref gives 0.005 W/K.
-- [ ] **Optional foam layer** in L1, in series with the blankets. Test: zero
+- [x] **Strut scaling**: G = G_ref·(r / r_ref)^k. Test: r = r_ref gives 0.005 W/K.
+- [x] **Optional foam layer** in L1, in series with the blankets. Test: zero
       thickness reproduces the baseline.
 - [ ] **Sensitivity**: `sensitivity(case, closure, active)` returns t* at each
       non-sourced parameter's low and high (one at a time), plus a seeded Monte Carlo
@@ -534,3 +534,5 @@ Each item gets its control in the app when it lands.
 | 2026-11-02 | WP4 storage-margin | l5.usable_energy = (1-margin)*E_store; run_case --storage-margin; compute AppCase.storage_margin + sidebar slider; tests test_storage_margin_limits + test_evaluate_flags_liquid_full (95% fill) | 72 passed / 1 skipped; margin 0 unchanged, margin 0.5 halves hold times and pulls closed t* toward vented. Remaining WP4: vent pressure + h_fg(P_vent) (will intentionally shift closed numbers), tank-wall pressure penalty |
 | 2026-11-02 | WP4 h_fg(P_vent) | TradeCase.P_vent + h_fg_vent; scenario.trade_case takes p_vent; design_mass/partial_breakdown use h_fg(P_vent) for closed boil-off; run_case + compute pass the actual p_vent; tests test_vent_hfg_reduces_to_vented + test_closed_boiloff_uses_vent_hfg | 74 passed / 1 skipped. **Intended closed-number shift**: report-1 LH2 anchor 84.6→80.2, f=1e-3 60.4→55.9, homogeneous 377.3→376.8; fair surface 61.2→56.8, hom 203.8→203.7. Vented + hold times unchanged. Updated test_run_case_reproduces_report_baseline, test_figures_build, §4. **report/results_macros.tex now stale on closed numbers until make_figures is re-run (Gate C).** |
 | 2026-11-02 | WP4 tank-wall penalty | l2_wall.pressure_wall_gauge / pressure_wall_mass / wall_pressure_penalty (pure); data/parameters.yaml tank_structure (5 provisional SOURCE NEEDED entries); scenario Params + trade_case wall_penalty flag; TradeCase.wall_penalty + design_mass adds it to closed PASSIVE/PARTIAL; run_case --wall-penalty; app toggle + fidelity banner; tests wall_gauge_matches_hand_calc, wall_penalty_zero_below_base, wall_penalty_shifts_closed_crossover | 77 passed / 1 skipped. OFF by default -> numbers unchanged. ON at baseline: ~417 kg penalty (provisional) dominates and the closed crossovers collapse to ~0 d - closing the tank does not pay once structure is counted; revisit once sigma_allow/SF/P_base are sourced. **WP4 COMPLETE.** |
+| 2026-11-02 | WP5 controller-mass | cryocooler.controller_factor register entry (provisional, default 0); TradeCase.controller_factor wired into zbo_mass / zbo_breakdown / mass_at_lift as (1+factor)*m_cool; scenario + run_case --controller-factor + app slider; test_controller_mass (factor 0 = baseline; 1.4 @ fixed n=7/6 -> 91.2 d) | 78 passed / 1 skipped. Default 0 keeps the baseline; factor 1.4 pushes vented t* 57.3 -> 90.4 d (optimised n), closed crossovers later. Remaining WP5: register schema + test, radiator env load, strut scaling, foam layer, sensitivity, Plachta-Kittel preset |
+| 2026-11-02 | WP5 strut+foam | L1.strut_conductance = G_ref*(r/r_ref)^k; TradeCase.R_foam in Q_leak + heat_leak R_foam param; register struts.r_ref/scaling_exponent + new foam section (provisional); scenario scales G_strut and computes R_foam from the register; tests test_strut_scaling + test_foam_layer | 80 passed / 1 skipped. Defaults (exponent 0, foam thickness 0) keep the baseline unchanged. Register-driven (no app sliders yet). Remaining WP5: register schema + test, radiator env load, sensitivity, Plachta-Kittel preset |

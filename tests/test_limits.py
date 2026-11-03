@@ -370,6 +370,26 @@ def test_wall_penalty_zero_below_base():
     assert L2.wall_pressure_penalty(4.0e5, 2.0e5, *args) > 0.0      # above base
 
 
+def test_strut_scaling():
+    """Strut conductance scales as (r/r_ref)^k; r = r_ref gives G_ref, and
+    exponent 0 is constant (PHASE2.md WP5)."""
+    from cryosand.layers.l1_insulation import strut_conductance
+    assert math.isclose(strut_conductance(5e-3, 2.0, 2.0, 1.5), 5e-3)      # r = r_ref
+    assert math.isclose(strut_conductance(5e-3, 4.0, 2.0, 0.0), 5e-3)      # exponent 0
+    assert math.isclose(strut_conductance(5e-3, 4.0, 2.0, 1.0), 1e-2)      # 2x radius, k=1
+
+
+def test_foam_layer():
+    """A foam layer in series with the blankets cuts the leak; zero thickness
+    (R_foam = 0) reproduces the baseline (PHASE2.md WP5)."""
+    import dataclasses
+    from cryosand.trade import Q_leak
+    c = _trade_case()
+    base = Q_leak(c, 7)
+    assert Q_leak(dataclasses.replace(c, R_foam=0.0), 7) == base
+    assert Q_leak(dataclasses.replace(c, R_foam=1.0), 7) < base
+
+
 def test_two_zone_collapses_to_homogeneous():
     """surf_fraction = 1: the warm zone is the whole tank (property-free)."""
     args = (0.9, 70.0, 70.8, 1.3, -3.0e3, 4.5e5)   # fill, V, rho_l, rho_v, u_l, u_v

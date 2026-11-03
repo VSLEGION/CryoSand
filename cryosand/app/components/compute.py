@@ -42,6 +42,7 @@ class AppCase:
     units: str                      # "SI" | "US"
     storage_margin: float = 0.0     # usable-energy haircut in [0, 1) (WP4)
     wall_penalty: bool = False      # include the closed-tank wall pressure penalty (WP4)
+    controller_factor: float = 0.0  # cooler controller mass / cooler mass (WP5)
     register: str | None = None
 
 
@@ -51,7 +52,8 @@ def evaluate(case: AppCase) -> dict:
     e = S.environment(p, case.env)
     sat = S.saturated(case.fluid, p)
     g = S.tank(p, case.radius, case.fill)
-    c = S.trade_case(p, case.fluid, e["T_s"], case.radius, case.p_vent, case.wall_penalty)
+    c = S.trade_case(p, case.fluid, e["T_s"], case.radius, case.p_vent, case.wall_penalty,
+                     case.controller_factor)
     t = case.days * DAY
     active = ACTIVE_BY_DEF[case.definition]
 
@@ -122,7 +124,8 @@ def _case_inputs(case: AppCase):
     p = S.load_params(case.register)
     e = S.environment(p, case.env)
     g = S.tank(p, case.radius, case.fill)
-    c = S.trade_case(p, case.fluid, e["T_s"], case.radius, case.p_vent, case.wall_penalty)
+    c = S.trade_case(p, case.fluid, e["T_s"], case.radius, case.p_vent, case.wall_penalty,
+                     case.controller_factor)
     _, n_pas = T.best_passive(c, case.days * DAY, UllageClosure.VENTED, 0.0)
     return p, e, g, c, T.Q_leak(c, n_pas)
 

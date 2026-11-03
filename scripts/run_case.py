@@ -51,12 +51,12 @@ SWEEPABLE = ("radius", "fill", "days", "p_vent", "surf_fraction")
 # ------------------------------------------------------------------ core ---
 def run(p: S.Params, fluid: str, env: str, radius: float, fill: float, days: float,
         p_vent: float, surf_fraction: float, storage_margin: float = 0.0,
-        wall_penalty: bool = False) -> dict:
+        wall_penalty: bool = False, controller_factor: float | None = None) -> dict:
     """Evaluate one case. Returns a flat dict of SI results (plus *_days keys)."""
     e = S.environment(p, env)
     sat = S.saturated(fluid, p)
     g = S.tank(p, radius, fill)
-    c = S.trade_case(p, fluid, e["T_s"], radius, p_vent, wall_penalty)
+    c = S.trade_case(p, fluid, e["T_s"], radius, p_vent, wall_penalty, controller_factor)
     t = days * DAY
     out = dict(fluid=fluid, env=env, radius=radius, fill=fill, days=days, p_vent=p_vent,
                surf_fraction=surf_fraction, T_sat=sat["T_sat"], h_fg=sat["h_fg"],
@@ -208,6 +208,8 @@ def main(argv=None) -> None:
                     help="usable-energy haircut for closed tanks, in [0, 1) (default 0)")
     ap.add_argument("--wall-penalty", action="store_true",
                     help="add the closed-tank wall pressure penalty (provisional register values)")
+    ap.add_argument("--controller-factor", type=float, default=None,
+                    help="cooler controller mass / cooler mass; overrides the register (P&K use 1.4)")
     ap.add_argument("--sweep", help=f"PARAM=start:stop:n, PARAM in {SWEEPABLE}; "
                                     "log-spaced if prefixed log:, e.g. surf_fraction=log:1e-4:1:9")
     ap.add_argument("--save", metavar="NAME", help="save to runs/<timestamp>_NAME.json/.csv")
@@ -224,7 +226,7 @@ def main(argv=None) -> None:
                 fill=p.fill if a.fill is None else a.fill, days=a.days,
                 p_vent=p.P_vent if a.p_vent is None else a.p_vent,
                 surf_fraction=a.surf_fraction, storage_margin=a.storage_margin,
-                wall_penalty=a.wall_penalty)
+                wall_penalty=a.wall_penalty, controller_factor=a.controller_factor)
 
     if a.sweep:
         param, spec = a.sweep.split("=", 1)

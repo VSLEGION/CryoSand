@@ -11,6 +11,7 @@ cryocooler:
     Methane:  {value: 0.20,  range: [0.15, 0.25], status: provisional}
     Oxygen:   {value: 0.20,  range: [0.15, 0.25], status: provisional}
   T_reject: {value: 300.0, status: provisional, note: "held fixed; interior optimum exists"}
+  controller_factor: {value: 0.0, range: [0.0, 1.4], status: provisional, note: "SOURCE NEEDED: controller mass / cooler mass; Plachta & Kittel 2003 App A.5 use 1.4"}
 
 power_system:
   specific_mass: {value: 0.025, unit: kg/W, status: provisional, note: "~40 W/kg array+PMAD; source needed"}
@@ -32,6 +33,12 @@ mli:
 
 struts:
   conductance: {value: 5.0e-3, unit: W/K, status: provisional, note: "placeholder; k_bar integral from G-10/Ti data pending"}
+  r_ref: {value: 2.0, unit: m, status: provisional, note: "reference radius for strut scaling"}
+  scaling_exponent: {value: 0.0, range: [0.0, 2.0], status: provisional, note: "SOURCE NEEDED: G ~ (r/r_ref)^k; 0 = constant (baseline)"}
+
+foam:
+  thickness: {value: 0.0, unit: m, range: [0.0, 0.05], status: provisional, note: "SOURCE NEEDED: SOFI foam thickness; 0 = none (baseline)"}
+  k_eff: {value: 3.0e-4, unit: W/(m K), range: [1.0e-4, 1.0e-3], status: provisional, note: "SOURCE NEEDED: SOFI effective conductivity"}
 
 wall:
   material: Al6061

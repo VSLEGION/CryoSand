@@ -149,6 +149,22 @@ def test_vented_definitions_agree():
     assert math.isclose(fair, 57.3, abs_tol=0.1)
 
 
+def test_controller_mass():
+    """Cooler controller allowance (PHASE2.md WP5). Factor 0 leaves the ZBO mass
+    unchanged; factor 1.4 at fixed insulation (n=7 passive, n=6 ZBO) reproduces
+    the report-1 crossover of 91.2 d (App. A.5). Controller adds factor * m_cool."""
+    import dataclasses
+    from cryosand import scenario as S, trade as T
+    p = S.load_params()
+    c0 = S.trade_case(p, "Hydrogen", S.environment(p, "leo")["T_s"])
+    assert math.isclose(T.zbo_mass(dataclasses.replace(c0, controller_factor=0.0), 6),
+                        T.zbo_mass(c0, 6), rel_tol=1e-12)
+    c = dataclasses.replace(c0, controller_factor=1.4)
+    m_ins7 = 7 * c.rho_A_blanket * c.A
+    t_star = (T.zbo_mass(c, 6) - m_ins7) * c.h_fg / T.Q_leak(c, 7) / 86400.0
+    assert math.isclose(t_star, 91.2, abs_tol=1.0)
+
+
 def test_run_case_reproduces_report_baseline():
     """scripts/run_case.py agrees with the report (LH2, LEO, r = 2 m)."""
     import importlib.util

@@ -97,11 +97,13 @@ def lift_partial(Q_leak: float, E_store: float, t_mission: float) -> float:
 
 def mass_at_lift(m_insulation: float, Q_leak: float, x_lift: float, E_store: float,
                  t_mission: float, h_fg: float, T_cold: float, T_reject: float,
-                 eta_carnot: float, s_pow: float, s_rad: float, q_rad: float) -> MassBreakdown:
+                 eta_carnot: float, s_pow: float, s_rad: float, q_rad: float,
+                 controller_factor: float = 0.0) -> MassBreakdown:
     """Mass breakdown [kg] of a closed tank at cryocooler lift x in [0, Q_leak]
-    (PHASE2.md D2). Cooler mass is the Strobridge correlation; power and radiator
-    scale with the lift; the boil-off left after the lift is charged against the
-    stored energy,
+    (PHASE2.md D2). Cooler mass is the Strobridge correlation, scaled by
+    (1 + controller_factor) for the controller allowance (WP5); power and
+    radiator scale with the lift; the boil-off left after the lift is charged
+    against the stored energy,
 
         m_lost = max((Q_leak - x)*t - E_store, 0) / h_fg .
 
@@ -112,7 +114,8 @@ def mass_at_lift(m_insulation: float, Q_leak: float, x_lift: float, E_store: flo
     A_rad = (x_lift + W_in) / q_rad
     m_lost = max((Q_leak - x_lift) * t_mission - E_store, 0.0) / h_fg
     return MassBreakdown(m_insulation=m_insulation,
-                         m_cooler=L4.cooler_mass_strobridge(x_lift, T_cold, T_reject),
+                         m_cooler=(L4.cooler_mass_strobridge(x_lift, T_cold, T_reject)
+                                   * (1.0 + controller_factor)),
                          m_power=s_pow * W_in, m_radiator=s_rad * A_rad, m_lost=m_lost)
 
 

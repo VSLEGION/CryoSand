@@ -41,11 +41,13 @@ class TradeCase:
     h_fg_vent: float = 0.0  # J/kg at P_vent; closed boil-off vents here (WP4).
     # When 0, closed boil-off falls back to the storage h_fg (WP2 behaviour).
     wall_penalty: float = 0.0  # kg, extra wall mass for a closed PASSIVE/PARTIAL design (WP4)
+    controller_factor: float = 0.0  # cooler controller mass as a fraction of m_cool (WP5)
+    R_foam: float = 0.0     # K/W, optional foam layer in series with the blankets (WP5)
 
 
 def Q_leak(c: TradeCase, n: int) -> float:
     R_b = n * c.t_blanket / (c.k_eff * c.A)
-    return (c.T_hot - c.T_cold) / (R_b + c.R_wall) + c.G_strut * (c.T_hot - c.T_cold)
+    return (c.T_hot - c.T_cold) / (R_b + c.R_foam + c.R_wall) + c.G_strut * (c.T_hot - c.T_cold)
 
 
 def passive_mass(c: TradeCase, n: int, t: float, closure: UllageClosure, E_store: float) -> float:
@@ -57,7 +59,8 @@ def passive_mass(c: TradeCase, n: int, t: float, closure: UllageClosure, E_store
 def zbo_mass(c: TradeCase, n: int) -> float:
     Q = Q_leak(c, n)
     phi = L4.specific_power(c.T_cold, c.T_reject, c.eta_carnot)
-    return (n * c.rho_A_blanket * c.A + L4.cooler_mass_strobridge(Q, c.T_cold, c.T_reject)
+    return (n * c.rho_A_blanket * c.A
+            + L4.cooler_mass_strobridge(Q, c.T_cold, c.T_reject) * (1.0 + c.controller_factor)
             + c.s_pow * phi * Q + c.s_rad * (1.0 + phi) * Q / c.q_rad)
 
 
@@ -115,7 +118,7 @@ def zbo_breakdown(c: TradeCase, n: int) -> dict:
     Q = Q_leak(c, n)
     phi = L4.specific_power(c.T_cold, c.T_reject, c.eta_carnot)
     return dict(m_insulation=n * c.rho_A_blanket * c.A,
-                m_cooler=L4.cooler_mass_strobridge(Q, c.T_cold, c.T_reject),
+                m_cooler=L4.cooler_mass_strobridge(Q, c.T_cold, c.T_reject) * (1.0 + c.controller_factor),
                 m_power=c.s_pow * phi * Q, m_radiator=c.s_rad * (1.0 + phi) * Q / c.q_rad,
                 m_lost=0.0)
 
@@ -143,7 +146,8 @@ def design_mass(c: TradeCase, n: int, t: float, closure: UllageClosure, design: 
     h_fg = c.h_fg if closure is UllageClosure.VENTED else (c.h_fg_vent or c.h_fg)
     x = _design_lift(design, Q, E, t)
     m = L5.mass_at_lift(n * c.rho_A_blanket * c.A, Q, x, E, t, h_fg, c.T_cold,
-                        c.T_reject, c.eta_carnot, c.s_pow, c.s_rad, c.q_rad).m_penalty
+                        c.T_reject, c.eta_carnot, c.s_pow, c.s_rad, c.q_rad,
+                        c.controller_factor).m_penalty
     if closure is not UllageClosure.VENTED and design in (Design.PASSIVE, Design.PARTIAL):
         m += c.wall_penalty                      # closed PASSIVE/PARTIAL reach P_vent (WP4)
     return m
@@ -169,7 +173,8 @@ def partial_breakdown(c: TradeCase, n: int, t: float, closure: UllageClosure,
     h_fg = c.h_fg if closure is UllageClosure.VENTED else (c.h_fg_vent or c.h_fg)
     x = L5.lift_partial(Q, E, t)
     bd = L5.mass_at_lift(n * c.rho_A_blanket * c.A, Q, x, E, t, h_fg, c.T_cold,
-                         c.T_reject, c.eta_carnot, c.s_pow, c.s_rad, c.q_rad)
+                         c.T_reject, c.eta_carnot, c.s_pow, c.s_rad, c.q_rad,
+                         c.controller_factor)
     net = Q - x
     return dict(m_insulation=bd.m_insulation, m_cooler=bd.m_cooler, m_power=bd.m_power,
                 m_radiator=bd.m_radiator, m_lost=bd.m_lost, Q_lift=x,

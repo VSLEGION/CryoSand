@@ -38,12 +38,20 @@ def R_blankets(stack: InsulationStack, A: float) -> float:
 
 
 def heat_leak(stack: InsulationStack, A: float, T_hot: float, T_cold: float,
-              R_wall: float) -> HeatLeak:
-    """Steady heat leak into the tank [W], split by path."""
+              R_wall: float, R_foam: float = 0.0) -> HeatLeak:
+    """Steady heat leak into the tank [W], split by path. R_foam is an optional
+    foam (SOFI) layer in series with the blankets (WP5); 0 is the baseline."""
     R_b = R_blankets(stack, A)
-    Q_b = heat_rate(T_hot, T_cold, R_b + R_wall)
+    Q_b = heat_rate(T_hot, T_cold, R_b + R_foam + R_wall)
     Q_s = stack.strut_conductance * (T_hot - T_cold)
     return HeatLeak(Q_blanket=Q_b, Q_strut=Q_s, R_blanket=R_b, R_wall=R_wall)
+
+
+def strut_conductance(G_ref: float, radius: float, r_ref: float, exponent: float) -> float:
+    """Strut/penetration conductance [W/K] scaled with tank radius (PHASE2.md
+    WP5): G = G_ref * (radius / r_ref)^exponent. exponent 0 holds it constant;
+    exponent > 0 makes larger tanks carry proportionally more structure."""
+    return G_ref * (radius / r_ref) ** exponent
 
 
 def insulation_mass(stack: InsulationStack, A: float) -> float:
