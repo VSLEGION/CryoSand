@@ -8,10 +8,5 @@ CoolProp==8.0.0
 PyYAML==6.0.3
 pandas==2.3.3
 streamlit==1.65.0
+plotly==7.1.0
 pytest==9.0.2
-
-# plotly: required for the Phase 2 app (WP3). Not yet installed in this
-# environment, so it is left out here rather than pinned to a version that was
-# never used. Install it and pin the resulting version before WP3:
-#   pip install plotly
-# plotly==<installed version>

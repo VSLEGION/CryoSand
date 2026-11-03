@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cryosand.core import constants as C  # noqa: E402
 from cryosand import scenario as S  # noqa: E402
 from cryosand.core import properties as props  # noqa: E402
-from cryosand.core.types import UllageClosure  # noqa: E402
+from cryosand.core.types import Design, UllageClosure  # noqa: E402
 from cryosand.layers import l0_environment as L0  # noqa: E402
 from cryosand.layers import l1_insulation as L1  # noqa: E402,F401
 from cryosand.layers import l2_wall as L2  # noqa: E402
@@ -121,7 +121,7 @@ for a, f in zip(ax, ["Hydrogen", "Oxygen"]):
     c = case(f, T_leo, r0)
     mp = [best_passive(c, d * DAY, UllageClosure.VENTED, 0.0)[0] for d in days]
     mz, nz = best_zbo(c)
-    ts = t_crossover(c, UllageClosure.VENTED, 0.0) / DAY
+    ts = t_crossover(c, UllageClosure.VENTED, 0.0, (Design.ZBO,)) / DAY
     a.loglog(days, mp, color=COL[f], label="Passive (vented), best $n$")
     a.axhline(mz, color=INK2, ls="--", lw=1.2, label="ZBO, best $n$")
     a.plot(ts, mz, "o", ms=7, color=COL[f], mec="white", mew=1.2, zorder=5)
@@ -143,7 +143,8 @@ styles = {"LEO 400 km": "-", "Deep space, 1 AU": "--", "Mars transfer, 1.52 AU":
 cmap = {}
 for f in FLUIDS:
     for e, ls in styles.items():
-        ts = [t_crossover(case(f, ENV[e]["T_s"], r), UllageClosure.VENTED, 0.0) / DAY for r in radii]
+        ts = [t_crossover(case(f, ENV[e]["T_s"], r), UllageClosure.VENTED, 0.0, (Design.ZBO,)) / DAY
+              for r in radii]
         ax.semilogy(radii, ts, ls, color=COL[f])
         cmap[f"{f} | {e}"] = dict(zip([round(r, 3) for r in radii], ts))
     ax.annotate(LABEL[f], (radii[-1], cmap[f"{f} | LEO 400 km"][round(radii[-1], 3)]),
@@ -225,11 +226,11 @@ shift = {}
 for f in ["Hydrogen", "Oxygen"]:
     h = hold[f]
     c = case(f, T_leo, r0)
-    row = {"vented": t_crossover(c, UllageClosure.VENTED, 0.0) / DAY}
+    row = {"vented": t_crossover(c, UllageClosure.VENTED, 0.0, (Design.ZBO,)) / DAY}
     for lab, cl, E in [("s3", UllageClosure.SURFACE, h["E_surf_1e3"]),
                        ("cond", UllageClosure.SURFACE, h["E_cond"]),
                        ("hom", UllageClosure.HOMOGENEOUS, h["E_hom"])]:
-        row[lab] = t_crossover(c, cl, E) / DAY
+        row[lab] = t_crossover(c, cl, E, (Design.ZBO,)) / DAY
     shift[f] = row
 results["closed_crossover_days"] = shift
 

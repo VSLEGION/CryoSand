@@ -51,6 +51,11 @@ class Params:
     G_strut: float            # W/K
     wall_thickness: float     # m
     k_wall: float             # W/(m K)
+    sigma_allow: float        # Pa, allowable wall stress (WP4 pressure penalty)
+    wall_density: float       # kg/m^3
+    safety_factor: float
+    min_gauge: float          # m
+    P_base: float             # Pa, pressure the tank is built for anyway
     P_storage: float          # Pa
     fill: float
     P_vent: float             # Pa
@@ -91,6 +96,11 @@ def load_params(path: str | Path | None = None) -> Params:
         G_strut=_v(d["struts"]["conductance"]),
         wall_thickness=_v(d["wall"]["thickness"]),
         k_wall=_v(d["wall"]["k"]),
+        sigma_allow=_v(d["tank_structure"]["sigma_allow"]),
+        wall_density=_v(d["tank_structure"]["density"]),
+        safety_factor=_v(d["tank_structure"]["safety_factor"]),
+        min_gauge=_v(d["tank_structure"]["min_gauge"]),
+        P_base=_v(d["tank_structure"]["P_base"]),
         P_storage=_v(b["P_storage"]),
         fill=_v(b["fill_fraction"]),
         P_vent=_v(b["P_vent"]),
@@ -136,10 +146,16 @@ def saturated(fluid: str, p: Params) -> dict:
                 h_fg=props.h_fg(fluid, P))
 
 
-def trade_case(p: Params, fluid: str, T_s: float, radius: float | None = None) -> TradeCase:
+def trade_case(p: Params, fluid: str, T_s: float, radius: float | None = None,
+               p_vent: float | None = None, wall_penalty: bool = False) -> TradeCase:
+    P_vent = p.P_vent if p_vent is None else p_vent
     g = tank(p, radius)
     A = g.surface_area
     s = saturated(fluid, p)
+    pen = 0.0
+    if wall_penalty:  # provisional register entries; off unless asked (PHASE2.md WP4)
+        pen = L2.wall_pressure_penalty(P_vent, p.P_base, g.radius, g.length, p.sigma_allow,
+                                       p.safety_factor, p.min_gauge, p.wall_density)
     return TradeCase(h_fg=s["h_fg"], T_cold=s["T_sat"], T_hot=T_s, A=A,
                      G_strut=p.G_strut,  # held constant across scale (provisional)
                      t_blanket=p.unit_thickness, k_eff=p.k_eff,
@@ -147,5 +163,6 @@ def trade_case(p: Params, fluid: str, T_s: float, radius: float | None = None) -
                      R_wall=L2.R_wall_plane(p.wall_thickness, p.k_wall, A),
                      eta_carnot=p.eta_carnot[fluid], T_reject=p.T_reject,
                      s_pow=p.s_pow, s_rad=p.s_rad,
-                     q_rad=L4.radiator_flux(p.eps_rad, p.T_rad, C.T_DEEP_SPACE))
+                     q_rad=L4.radiator_flux(p.eps_rad, p.T_rad, C.T_DEEP_SPACE),
+                     P_vent=P_vent, h_fg_vent=props.h_fg(fluid, P_vent), wall_penalty=pen)
 

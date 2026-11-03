@@ -1,0 +1,220 @@
+%=====================================================================
+\chapter{Physical Model}\label{ch:model}
+
+This chapter presents the governing equations of each layer. SI units are used inside the model; US
+units appear only in reported results. All fluid properties come from the open-source CoolProp library
+\cite{coolprop}.
+
+\section{Heat Path and Thermal Network}
+Figure~\ref{fig:heatpath} shows the path of the heat from the environment to the liquid. Heat conduction
+through the insulation and wall is treated with the electrical analogy. A temperature difference drives
+a heat flow through a thermal resistance $R$:
+\begin{equation}
+\Qd=\frac{T_{hot}-T_{cold}}{R}.
+\label{eq:ohm}
+\end{equation}
+Resistances in series add. Conductances $G=1/R$ of parallel paths add.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{sch1_heat_path.pdf}
+\caption{Heat path from the environment to the liquid, with the passive and active strategies.}
+\label{fig:heatpath}
+\end{figure}
+
+\section{L0: Orbital Environment}
+The outer cover absorbs direct sunlight, sunlight reflected by the Earth (albedo) and infrared emission
+from the Earth. Averaged over the area of a sphere, the absorbed flux is
+\begin{equation}
+q_{abs}=\alpha_s\left(\tfrac14 G_{\odot}+F_E\,a\,G_{\odot}\right)+\varepsilon F_E\, G_{IR}.
+\label{eq:qabs}
+\end{equation}
+The factor 1/4 is the ratio of the projected area to the surface area of a sphere. The view factor from
+a sphere to the Earth at altitude $h$ is
+\begin{equation}
+F_E=\tfrac12\left[1-\sqrt{1-\left(\frac{R_E}{R_E+h}\right)^2}\,\right].
+\label{eq:FE}
+\end{equation}
+The surface temperature follows from the balance between absorbed and emitted radiation:
+\begin{equation}
+\varepsilon\sigma\left(T_s^4-T_{sink}^4\right)=q_{abs}.
+\label{eq:Ts}
+\end{equation}
+The heat leak into the tank is less than 1\% of the absorbed flux, so it is neglected in
+Eq.~\eqref{eq:Ts}. The derivation of Eqs.~\eqref{eq:qabs} and \eqref{eq:FE} is in
+Appendix~\ref{app:deriv}.
+
+\section{L1: Insulation Stack}
+MLI consists of many thin reflective sheets separated by spacers. Radiation between the sheets,
+conduction through the spacers and residual gas conduction are lumped into one effective
+conductivity $k_{eff}$. Each sub-blanket of thickness $\delta_{blanket}$ is a slab resistance:
+\begin{equation}
+R_{blanket}=\frac{\delta_{blanket}}{k_{eff}\,A}.
+\label{eq:Rblanket}
+\end{equation}
+The design unit is a 10-layer sub-blanket. With $n$ sub-blankets in series, the blanket resistance is
+$n R_{blanket}$. Struts and pipes carry heat around the blankets, so the struts act as a parallel conductance
+$G_{strut}$. The total heat leak is
+\begin{equation}
+\Qd_{leak}=\frac{T_s-T_{sat}}{n R_{blanket}+R_{wall}}+G_{strut}\left(T_s-T_{sat}\right).
+\label{eq:Qleak}
+\end{equation}
+The second term does not decrease with more insulation. It limits the benefit of adding blankets.
+
+\section{L2: Tank Wall}
+The aluminum tank wall is also a slab resistance, $R_{wall}=\delta_{wall}/(k A)$. The Summer 2026
+two-dimensional finite-difference solver will replace this 1-D form. The 1-D slab is the limit that the
+solver must reproduce. The wall resistance is computed rather than assumed to be negligible
+(Section~\ref{sec:res-env}).
+
+\section{L3: Ullage and Liquid}\label{sec:L3}
+The behavior of the liquid depends on whether the tank vents. Figure~\ref{fig:closures} shows the three
+closures of the model.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{sch2_closures.pdf}
+\caption{The three ullage closures: vented tank, homogeneous bound and two-zone surface bound.}
+\label{fig:closures}
+\end{figure}
+
+\subsection{Vented closure}
+A vented tank stays at constant pressure. Every joule of net heat evaporates liquid:
+\begin{equation}
+\md_{boil}=\frac{\Qd_{net}}{h_{fg}},\qquad \Qd_{net}=\Qd_{leak}-\Qd_{lift}.
+\label{eq:boil}
+\end{equation}
+If $\Qd_{net}\le 0$, the boil-off is zero.
+
+\subsection{Homogeneous closed-tank bound}
+In a sealed tank the mass $m$ and the volume $V$ are fixed, so the mean density $\rho=m/V$ is fixed. For
+a pure fluid, two independent properties fix the state. CoolProp therefore returns the pressure from the
+density and the specific internal energy, whether the fluid is liquid, vapor or a two-phase mixture.
+The homogeneous bound spreads the heat over the whole tank:
+\begin{equation}
+\frac{du}{dt}=\frac{\Qd_{net}}{m},\qquad P=P(\rho,u).
+\label{eq:hom}
+\end{equation}
+This closure gives the slowest possible pressure rise. The energy stored before the vent pressure is
+reached is
+\begin{equation}
+E_{hom}=m\left[u(\rho,P_{vent})-u_0\right].
+\label{eq:Ehom}
+\end{equation}
+
+\subsection{Two-zone surface bound}
+The fast bound puts all incoming heat into a warm zone. The warm zone is an interface layer of liquid
+mass $m_{surf}$ together with all of the ullage vapor. The cold zone is the remaining liquid, which
+stays at its initial state and occupies a fixed volume. The warm zone is itself a sealed system with
+\begin{equation}
+m_w=m_{surf}+m_v,\qquad V_w=V-\frac{m_l-m_{surf}}{\rho_l},\qquad
+\frac{du_w}{dt}=\frac{\Qd_{net}}{m_w},\qquad P=P\!\left(\frac{m_w}{V_w},u_w\right).
+\label{eq:twozone}
+\end{equation}
+The same exact $(\rho,u)$ calculation is applied to a subset of the tank. When the layer grows to all of
+the liquid ($f=m_{surf}/m_l\to1$), the warm zone becomes the whole tank. The surface bound then equals
+the homogeneous bound by construction.
+
+The layer fraction $f=m_{surf}/m_l$ is not known in advance. It is therefore swept from $10^{-4}$
+to 1, and the sweep itself is a result of the study.
+
+\subsection{Hold time}
+With a constant net heat load, each closure is summarized by the energy $E_{store}$ it absorbs before
+reaching the vent pressure. The hold time is
+\begin{equation}
+t_{hold}=\frac{E_{store}}{\Qd_{net}}.
+\label{eq:hold}
+\end{equation}
+
+\section{L4: Cryocooler, Power and Radiator}
+A refrigerator that lifts heat from $T_c$ to $T_h$ has the Carnot coefficient of performance
+\begin{equation}
+COP_{Carnot}=\frac{T_c}{T_h-T_c}.
+\label{eq:cop}
+\end{equation}
+Real cryocoolers reach only a fraction $\eta$ of this limit \cite{barron1999}. The electrical power per
+watt lifted, called the specific power, is
+\begin{equation}
+\phi=\frac{W_{in}}{\Qd_{lift}}=\frac{1}{\eta\,COP_{Carnot}}.
+\label{eq:phi}
+\end{equation}
+Energy conservation requires the radiator to reject the lifted heat plus the electrical work:
+\begin{equation}
+\Qd_{reject}=\Qd_{lift}+W_{in}=\Qd_{lift}\left(1+\phi\right).
+\label{eq:reject}
+\end{equation}
+For \LHt, $W_{in}$ is about 180 times $\Qd_{lift}$, so the radiator is sized almost entirely by the
+electrical work. The radiator area follows from its net emission to the sink:
+\begin{equation}
+A_{rad}=\frac{\Qd_{reject}}{\varepsilon_{rad}\,\sigma\left(T_{rad}^4-T_{sink}^4\right)}.
+\label{eq:Arad}
+\end{equation}
+A hotter radiator is smaller, but the cooler then works harder, so an optimum $T_{rad}$ exists. The
+present model holds $T_{rad}$ at 300~K (540~\degR).
+
+The cryocooler mass follows the Strobridge correlation \cite{strobridge1974}, scaled by 0.2 for modern
+coolers as in Plachta and Kittel \cite{plachta2003}:
+\begin{equation}
+m_{cool}=0.2\,\Qd_{lift}^{\,0.7}\left(\frac{T_h-T_c}{T_c}\right)^{1.45},
+\label{eq:strobridge}
+\end{equation}
+with $\Qd_{lift}$ in watts and $m_{cool}$ in kilograms. The exponent 0.7 means that larger coolers cost
+less mass per watt.
+
+\section{L5: System Mass Closure}\label{sec:L5}
+Each design is converted into a mass penalty:
+\begin{equation}
+m_{pen}=m_{ins}+m_{cool}+m_{pow}+m_{rad}+m_{lost},
+\label{eq:mpen}
+\end{equation}
+with $m_{pow}=s_{pow}W_{in}$, $m_{rad}=s_{rad}A_{rad}$ and $m_{lost}=\md_{boil}\,t$. The insulation mass is
+$m_{ins}=n\,\rho_{A,blanket}\,A$, where $\rho_{A,blanket}$ is the areal density of one sub-blanket.
+
+Three results follow from Eq.~\eqref{eq:mpen}. The derivations are in Appendix~\ref{app:deriv}.
+
+\textbf{End-point optimality.} For fixed insulation, $m_{pen}$ is the sum of terms linear in
+$\Qd_{lift}$ and the concave cooler mass. The minimum therefore lies at an end point: either no cooler
+($\Qd_{lift}=0$) or full ZBO ($\Qd_{lift}=\Qd_{leak}$). The trade compares only these two designs.
+
+\textbf{Closed-form crossover.} With constant specific masses, one watt of leak costs
+$\mu_{pas}=t/h_{fg}$ under the passive strategy. Under the active strategy it costs
+\begin{equation}
+\mu_{act}=s_{cool}+s_{pow}\,\phi+\frac{s_{rad}\left(1+\phi\right)}{q_{rad}},
+\label{eq:muact}
+\end{equation}
+where $q_{rad}$ is the net radiator flux. Both costs multiply the same leak, so the crossover is
+\begin{equation}
+t^*=h_{fg}\,\mu_{act}.
+\label{eq:tstar}
+\end{equation}
+In this limit $t^*$ does not depend on the insulation, the tank size or the environment.
+
+\textbf{Closed-tank shift.} A closed tank absorbs $E_{store}$ before it first vents, so only the leak
+after that point is lost:
+\begin{equation}
+m_{lost}=\frac{\max\!\left(\Qd_{leak}\,t-E_{store},\,0\right)}{h_{fg}}
+\quad\Longrightarrow\quad
+t^*_{closed}\approx t^*_{vented}+t_{hold}.
+\label{eq:shift}
+\end{equation}
+The shift is exact for a fixed insulation choice. It is approximate once the optimizer re-selects the
+insulation, because $t_{hold}$ depends on the leak.
+Equation~\eqref{eq:shift} turns Objective R into one comparison. The mixing assumption matters when
+the spread in hold time between the two bounds is comparable to the vented crossover.
+
+\section{The Bounding Argument}\label{sec:bounding}
+The research method rests on the following logic:
+\begin{enumerate}[label=\arabic*.]
+\item Real tanks are partly stratified. Warm liquid collects near the surface, but some mixing occurs.
+\item Perfect mixing spreads the heat over the most mass, which gives the longest hold time.
+\item Heat confined to a surface layer uses the least mass, which gives the shortest hold time.
+\item Every real tank lies between these limits, so its hold time and crossover are bracketed.
+\item The full trade is run under both limits and the two crossovers are compared.
+\end{enumerate}
+The argument holds only if the fast bound is always faster. Two conditions are therefore enforced as
+tests (Chapter~\ref{ch:impl}):
+\begin{itemize}
+\item \textbf{Ordering:} for every layer fraction $f$, the surface bound stores no more energy than the
+      homogeneous bound.
+\item \textbf{Collapse:} as $f\to1$, the surface bound equals the homogeneous bound.
+\end{itemize}

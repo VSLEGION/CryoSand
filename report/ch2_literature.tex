@@ -1,0 +1,82 @@
+%=====================================================================
+\chapter{Literature Review}\label{ch:lit}
+
+This chapter reviews four areas of prior work:
+\begin{itemize}
+\item system studies of passive and zero boil-off storage;
+\item the performance of multilayer insulation;
+\item self-pressurization and thermal stratification in closed tanks;
+\item the modeling tools available for storage trade studies.
+\end{itemize}
+
+
+\section{Zero boil-off system studies}
+NASA studies of zero boil-off storage compared passive and active designs for upper stages and depots in
+LEO \cite{plachta2003,hastings2001}. Plachta and Kittel \cite{plachta2003} sized the MLI, cryocooler,
+power system and radiator for each propellant. ZBO saved mass after about two months for \LHt, after
+less than one week for \LOt, and after about two weeks for methane. Cryocooler mass in that study
+followed the Strobridge survey of cryogenic refrigerators \cite{strobridge1974}, scaled to modern
+flight coolers. These studies give point results for specific configurations. A map of the crossover
+across propellant, tank size and environment was not found in the open literature reviewed.
+
+\section{Multilayer insulation performance}
+The thermal performance of MLI depends on layer density, boundary temperatures and residual gas
+pressure. Keller et al.\ \cite{keller1974} developed the empirical correlations, often called the
+Lockheed correlations, which many system studies still use. The Multipurpose Hydrogen Test Bed (MHTB)
+at NASA Marshall Space Flight Center tested an 18~m$^3$ (636~ft$^3$) \LHt\ tank with foam and a
+variable-density MLI blanket \cite{martin2001}. Under simulated orbital conditions, the measured heat flux
+was 0.085 and 0.22~W/m$^2$ (0.027 and 0.070~Btu/(h$\cdot$ft$^2$)) at two boundary temperatures. These data are the planned validation target
+for CryoSand.
+
+\section{Self-pressurization and thermal stratification}
+A closed tank does not boil off at once. Instead, the incoming heat raises the tank pressure until it
+reaches the vent set point. The simplest prediction assumes a homogeneous tank at thermodynamic
+equilibrium. Lin, Van Dresar and Hasan \cite{lin1991} noted that this model gives the slowest pressure
+rise in most normal-gravity cases. Ground tests with \LHt\ showed pressure rise rates from about 5 to
+more than 10 times faster than the homogeneous prediction for well-insulated tanks \cite{lin1991}.
+Tests on a flightweight \LHt\ tank also showed a strong effect of fill level on the pressure rise
+\cite{vandresar1992}.
+
+The cause is thermal stratification. Warm liquid collects near the liquid--vapor interface, and the
+saturation pressure follows the interface temperature rather than the bulk temperature. Two-phase CFD
+models reproduce measured pressure histories well, while homogeneous models do not
+\cite{barsi2008}. The Zero-Boil-Off Tank (ZBOT) experiments extended this validation to
+microgravity \cite{kassemi2018}. Network codes such as NASA GFSSP also predict self-pressurization and
+pressure control in the MHTB tank \cite{majumdar2016}.
+
+\section{Modeling tools and the gap}
+A 2025 comparison of three fast storage codes (BoilFAST, CryoTank and Simcenter Amesim) found that each
+code performed best in a different regime \cite{zumbo2025}. All three are licensed. A 2026 systematic
+review of cryogenic energy-storage models identified hybrid and multiscale modeling, and the lack of
+transient experimental data, as open gaps \cite{semedo2026}.
+
+\section{Summary and Research Gap}
+Table~\ref{tab:litsummary} summarizes the main sources and the use made of each in this project.
+
+\begin{table}[H]
+\centering
+\caption{Main sources reviewed and their use in this project.}
+\label{tab:litsummary}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{5.4cm}@{}}
+\toprule
+Source & Contribution & Use in CryoSand\\
+\midrule
+Plachta and Kittel \cite{plachta2003} & Passive versus ZBO mass for upper stages and depots in LEO & Cooler mass correlation; comparison of crossover values\\
+Strobridge \cite{strobridge1974} & Survey of cryogenic refrigerator mass and efficiency & Basis of the cooler mass correlation\\
+Keller et al.\ \cite{keller1974} & Empirical MLI heat-flux correlations & Planned upgrade of the constant $k_{eff}$\\
+Martin and Hastings \cite{martin2001} & MHTB tank heat-leak and boil-off tests & Planned validation data\\
+Lin et al.\ \cite{lin1991}; Van Dresar et al.\ \cite{vandresar1992} & Measured pressure rise faster than the homogeneous model & Motivation for the bounding argument\\
+Barsi and Kassemi \cite{barsi2008}; Kassemi et al.\ \cite{kassemi2018} & Two-phase CFD of self-pressurization, validated in 1-g and microgravity & Reference for the Spring 2027 CFD work\\
+Majumdar et al.\ \cite{majumdar2016} & GFSSP network model of the MHTB tank & Reference for tank-level modeling\\
+Zumbo et al.\ \cite{zumbo2025} & Comparison of three licensed fast storage codes & Defines the gap in open tools\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two gaps are relevant to this project:
+\begin{itemize}
+\item \textbf{Engineering gap:} no open, inspectable tool maps the passive/active crossover.
+\item \textbf{Research gap:} the effect of stratification is documented at tank level, but its effect on
+      the architecture decision (the crossover) has not been quantified in the literature reviewed.
+\end{itemize}
+

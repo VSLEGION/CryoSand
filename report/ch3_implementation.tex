@@ -1,0 +1,164 @@
+%=====================================================================
+\chapter{Implementation and Verification}\label{ch:impl}
+
+\section{Software Architecture}
+CryoSand is written in Python. The code has three tiers, shown in Fig.~\ref{fig:arch}:
+\begin{itemize}
+\item \textbf{Tier 1, pure physics:} the layer functions L0--L5 and the core utilities. These functions
+      never call CoolProp. Fluid properties arrive as arguments, so every analytic limit can be tested
+      without a property library.
+\item \textbf{Tier 2, assembly:} the property wrapper, the closed-tank model, the trade optimizer and the
+      scenario builder. This tier is the only one that calls CoolProp.
+\item \textbf{Tier 3, scripts:} a case runner that saves each run with its provenance, and a figure script
+      that writes every number used in this report.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{sch3_architecture.pdf}
+\caption{Three-tier structure of the CryoSand code.}
+\label{fig:arch}
+\end{figure}
+
+Table~\ref{tab:modules} lists the main modules and the contents of each.
+
+\begin{table}[H]
+\centering
+\caption{Main modules of the CryoSand code.}
+\label{tab:modules}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{11.2cm}@{}}
+\toprule
+Module & Contents\\
+\midrule
+\texttt{core/constants.py} & Physical constants, each with its source\\
+\texttt{core/network.py} & Slab resistance, series and parallel rules, harmonic-mean face conductivity\\
+\texttt{core/types.py} & Frozen data classes: tank geometry, blanket, environment, cryocooler, closure\\
+\texttt{core/properties.py} & Single CoolProp wrapper; saturation properties and $P(\rho,u)$; cached\\
+\texttt{layers/l0}--\texttt{l5} & Physics of layers L0 to L5 (Chapter~\ref{ch:model})\\
+\texttt{model.py} & Stored energy and pressure history for both closed-tank bounds\\
+\texttt{trade.py} & Mass functions, insulation optimization, crossover search\\
+\texttt{scenario.py} & Reads the parameter register and builds the model inputs\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Conventions}
+The following conventions keep the results reproducible:
+\begin{itemize}
+\item SI base units are used everywhere inside the code. Days, bar and kJ appear only in printed output.
+\item CoolProp is the only source of fluid properties. No latent heat or density is typed by hand.
+\item Physics functions are pure, and state is held in frozen data classes. The same inputs always give
+      the same answer.
+\item Variable names carry units, for example \texttt{T\_} for kelvin and \texttt{Q\_} for watts.
+\item All parameter values live in one register file, \texttt{data/parameters.yaml}, with a source and a
+      status (sourced or provisional) for each value.
+\item Every number in this report is written by the figure script into a macro file. The text therefore
+      cannot drift from the code.
+\end{itemize}
+
+\section{Numerical Methods}
+Two numerical procedures sit on top of the closed-form layers:
+\begin{itemize}
+\item \textbf{Insulation optimization.} For each strategy, the optimizer evaluates every number of
+      sub-blankets from $n=1$ to 180 and keeps the lightest design. The passive optimum depends on
+      duration. The ZBO optimum does not, because nothing boils off.
+\item \textbf{Crossover search.} The crossover is found by bisection on the logarithm of duration, between
+      1~hour and about 100~years. The search stops when the bracket is narrower than one part in $10^9$.
+\end{itemize}
+
+\section{Build Status}
+Table~\ref{tab:status} lists the build order from the project plan and the status of each step.
+
+\begin{table}[H]
+\centering
+\caption{Build order and status as of September 2026.}
+\label{tab:status}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{10.6cm}@{}}
+\toprule
+Step & Module & Status and verification\\
+\midrule
+1--2 & Core, network & Done. Series chain matches the hand sum to $10^{-10}$\\
+3 & L0, L1 & Done. View-factor limits, $1/n$ blanket scaling, parallel struts verified\\
+4--5 & L4, L5, L3 vented & Done. Carnot limits, radiator rejects lift plus work, ZBO balance\\
+6 & Steady model & Done. First end-to-end run; brute force reproduces Eq.~\eqref{eq:tstar}\\
+7 & L3 closed bounds & Done. Ordering and collapse verified; energy closes to 0.5\%\\
+8 & L2 wall & 1-D form done; port of the 2-D solver pending\\
+9 & Trade & First crossover map done (vented closure)\\
+10 & Interface & Not started\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Verification Tests}
+The project follows one rule: where an analytic limit exists, the test is written before the physics.
+The suite contains 57 passing tests and one test that is skipped on purpose until validation data are
+entered. Table~\ref{tab:testgroups} groups the tests by the property protected. Appendix~\ref{app:tests}
+lists every test.
+
+\begin{table}[H]
+\centering
+\caption{Verification tests grouped by the property protected.}
+\label{tab:testgroups}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{12.3cm}@{}}
+\toprule
+Area & Examples of claims checked\\
+\midrule
+Network & Harmonic mean $k_f(2,6)=3$; series chain equals a hand sum to $10^{-10}$\\
+L0 environment & View factor is 1/2 at zero altitude and 0 at infinity; no flux gives the 4~K sink\\
+L1 insulation & Four blankets leak one quarter of one blanket; struts add a parallel path\\
+L2 wall & Thin cylinder equals a flat slab; wall resistance is below $10^{-6}$ of one blanket\\
+L3 closures & Zero leak gives zero boil-off; conduction anchor matches the analytic solution\\
+L4 cooling & Ideal specific power is 14~W/W at 20~K; radiator rejects lift plus work\\
+System & ZBO balance gives zero boil-off; brute-force optimum reproduces $t^*=h_{fg}\mu_{act}$\\
+Bounds & Ordering (12 cases), collapse to $10^{-10}$, liquid-full guard, energy balance within 0.5\%\\
+Consistency & Trade leak equals L1 leak; mass breakdowns sum to totals; runs reproduce the report\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A continuous-integration workflow runs all tests on every push. The workflow fails if CoolProp is
+missing, so the bound tests cannot be skipped silently.
+
+\section{Case Study: A Formulation Error Caught by a Test}\label{sec:cpfail}
+The first surface bound used the textbook form. The layer was heated along the specific heat of the
+liquid, and the pressure was read from its temperature:
+\begin{equation}
+\frac{dT_{int}}{dt}=\frac{\Qd_{net}}{m_{surf}\,c_p},\qquad P=P_{sat}(T_{int}).
+\label{eq:cpform}
+\end{equation}
+The ordering test was written before this code. It failed on the first CoolProp run. At $f=1$ the
+ratio $E_{surface}/E_{hom}$ should be exactly 1. Table~\ref{tab:cpfail} shows the values obtained.
+
+\begin{table}[H]
+\centering
+\caption{Ratio of stored energy, $c_p$-form surface bound to homogeneous bound, at $f=1$.}
+\label{tab:cpfail}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Fill fraction & \LHt & \LOt & \LCHf\\
+\midrule
+30\% & 0.70 & 0.89 & 0.89\\
+60\% & 0.92 & 0.97 & 0.97\\
+90\% & \textbf{1.044} & \textbf{1.004} & \textbf{1.004}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A ratio above 1 means that the ``fast'' bound held out longer than the slow bound. The bracket would
+then be invalid. The physical reason is that the $c_p$ form follows the liquid alone and ignores the
+vapor:
+\begin{itemize}
+\item In a nearly full tank, the warming liquid swells and compresses the small ullage. Some vapor
+      condenses and releases latent heat. Less outside energy is then needed to reach the vent pressure.
+\item In a mostly empty tank, liquid must evaporate to keep the larger ullage saturated. This absorbs
+      energy, so the homogeneous tank stores more than the $c_p$ estimate.
+\end{itemize}
+The two-zone form of Eq.~\eqref{eq:twozone} fixes both problems. Collapse at $f=1$ holds by construction
+and is confirmed to $10^{-10}$. Ordering is verified at seven layer fractions from $10^{-4}$ to 1, for
+three propellants at fill levels of 10, 30, 60 and 90\%. The old form remains in the code with a
+regression test that records its failure.
+
+\section{Limits of the Verification}
+The tests show that the code solves the stated equations correctly. The tests do not show that the equations
+describe a real tank. That requires validation against measured data, starting with the MHTB boil-off
+test (Chapter~\ref{ch:plan}).

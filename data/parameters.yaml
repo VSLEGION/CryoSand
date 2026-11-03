@@ -38,6 +38,15 @@ wall:
   thickness: 0.002
   k: {value: 10.0, unit: W/(m K), status: provisional, note: "pessimistic low-T value; only used to show R_wall is negligible"}
 
+# Pressure-vessel wall (WP4 tank-wall penalty). OFF by default; every entry is a
+# placeholder and must be sourced before the penalty is trusted or published.
+tank_structure:
+  sigma_allow: {value: 170000000.0, unit: Pa, range: [100000000.0, 300000000.0], status: provisional, note: "SOURCE NEEDED: allowable stress, Al alloy at cryo temperature"}
+  density: {value: 2800.0, unit: kg/m^3, range: [2600.0, 2850.0], status: provisional, note: "SOURCE NEEDED: tank-wall alloy density"}
+  safety_factor: {value: 2.0, range: [1.5, 2.5], status: provisional, note: "SOURCE NEEDED: burst safety factor"}
+  min_gauge: {value: 0.002, unit: m, range: [0.001, 0.003], status: provisional, note: "SOURCE NEEDED: minimum manufacturable wall"}
+  P_base: {value: 200000.0, unit: Pa, range: [101325.0, 300000.0], status: provisional, note: "SOURCE NEEDED: pressure the tank is built for anyway (owner chooses, PHASE2.md s.8)"}
+
 # ---------------------------------------------------------------------------
 # Scenario definition. Read by cryosand/scenario.py, which feeds both
 # scripts/run_case.py and scripts/make_figures.py. Edit HERE, not in scripts.

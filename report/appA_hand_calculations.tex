@@ -1,0 +1,77 @@
+%=====================================================================
+\chapter{Hand Calculations for the Baseline Hydrogen Tank}\label{app:hand}
+
+This appendix checks the main model outputs by hand for the baseline \LHt\ tank in LEO
+(Table~\ref{tab:baseline}). Saturation properties at 1~atm are taken from the model output:
+$T_{sat}=20.37$~K (36.7~\degR) and $h_{fg}=448.7$~kJ/kg (192.9~Btu/lb). Each section treats one case.
+
+\section{Outer-Surface Temperature (L0)}
+With $R_E=6.371\times10^6$~m and $h=4.0\times10^5$~m, $R_E/(R_E+h)=0.94093$. From Eq.~\eqref{eq:FE},
+\begin{equation}
+F_E=\tfrac12\left[1-\sqrt{1-0.94093^2}\right]=\tfrac12\left(1-0.33862\right)=0.3307.
+\end{equation}
+From Eq.~\eqref{eq:qabs}, with $\alpha_s=0.32$, $\varepsilon=0.86$, $a=0.30$, $G_{\odot}=1361$~W/m$^2$
+and $G_{IR}=237$~W/m$^2$:
+\begin{equation}
+q_{abs}=0.32\left(340.25+135.03\right)+0.86\times0.3307\times237=152.1+67.4=219.5~\text{W/m}^2 .
+\end{equation}
+This is 69.6~Btu/(h$\cdot$ft$^2$). From Eq.~\eqref{eq:Ts},
+\begin{equation}
+T_s=\left(\frac{219.5}{0.86\times5.670\times10^{-8}}+4^4\right)^{1/4}=259.0~\text{K}\;(466~^{\circ}\text{R}).
+\end{equation}
+The model gives \qLeo~W/m$^2$ and \TsLeo~K, in agreement.
+
+\section{Heat Leak through the Insulation (L1, L2)}
+The tank has $A=2\pi rL+4\pi r^2=37.70+50.27=87.96$~m$^2$ (947~ft$^2$). One sub-blanket has
+$\delta_{blanket}=0.025\times10/30=8.333\times10^{-3}$~m, so
+\begin{equation}
+R_{blanket}=\frac{8.333\times10^{-3}}{3\times10^{-5}\times87.96}=3.158~\text{K/W}.
+\end{equation}
+The wall resistance is $R_{wall}=0.002/(10\times87.96)=2.27\times10^{-6}$~K/W, which is negligible. The
+temperature difference is $T_s-T_{sat}=259.0-20.37=238.6$~K (429.5~$^{\circ}$F). For the passive optimum
+with $n=7$ sub-blankets (70 layers), Eq.~\eqref{eq:Qleak} gives
+\begin{equation}
+\Qd_{leak}=\frac{238.6}{7\times3.158}+0.005\times238.6=10.80+1.19=11.99~\text{W}\;(40.9~\text{Btu/h}).
+\end{equation}
+For the ZBO optimum with $n=6$ (60 layers), $\Qd_{leak}=12.60+1.19=13.79$~W (47.1~Btu/h). Both values
+match the model.
+
+\section{Passive Design: Boil-Off and Mass (L3, L5)}
+From Eq.~\eqref{eq:boil},
+\begin{equation}
+\md_{boil}=\frac{11.99}{448{,}700}=2.672\times10^{-5}~\text{kg/s}=2.309~\text{kg/day}\;(5.09~\text{lb/day}).
+\end{equation}
+The insulation mass is $70\times0.02\times87.96=123.2$~kg (271.6~lb). Over 57.27~days the boil-off is
+$2.309\times57.27=132.2$~kg, so the passive mass is $123.2+132.2=255.4$~kg (563.0~lb). At exactly 57~days
+(Table~\ref{tab:mass}) the boil-off is 131.6~kg and the passive total is 254.7~kg (561.5~lb).
+
+\section{ZBO Design: Cooler, Power and Radiator (L4, L5)}\label{sec:handzbo}
+From Eqs.~\eqref{eq:cop} and \eqref{eq:phi}, with $\eta=0.075$:
+\begin{equation}
+COP_{Carnot}=\frac{20.37}{300-20.37}=0.07285,\qquad \phi=\frac{1}{0.075\times0.07285}=183.0 .
+\end{equation}
+For $\Qd_{lift}=13.79$~W, $W_{in}=183.0\times13.79=2{,}524$~W (8{,}612~Btu/h) and
+$\Qd_{reject}=13.79\times184.0=2{,}538$~W. The radiator flux and area are
+\begin{equation}
+q_{rad}=0.9\times5.670\times10^{-8}\left(300^4-4^4\right)=413.4~\text{W/m}^2,\qquad
+A_{rad}=\frac{2{,}538}{413.4}=6.14~\text{m}^2\;(66.1~\text{ft}^2).
+\end{equation}
+From Eq.~\eqref{eq:strobridge}, the cooler mass is
+\begin{equation}
+m_{cool}=0.2\times13.79^{0.7}\left(\frac{279.63}{20.37}\right)^{1.45}=56.0~\text{kg}\;(123.5~\text{lb}).
+\end{equation}
+The remaining terms are $m_{pow}=0.025\times2{,}524=63.1$~kg, $m_{rad}=5\times6.14=30.7$~kg and
+$m_{ins}=60\times0.02\times87.96=105.6$~kg. The total is
+\begin{equation}
+m_{ZBO}=105.6+56.0+63.1+30.7=255.4~\text{kg}\;(563.0~\text{lb}).
+\end{equation}
+
+\section{Vented Crossover}\label{sec:handtstar}
+The crossover is the duration at which the passive mass reaches the ZBO mass. With the insulation of
+each design fixed at its optimum,
+\begin{equation}
+t^*=\frac{m_{ZBO}-m_{ins,pas}}{\md_{boil}}=\frac{255.4-123.2}{2.672\times10^{-5}}
+=4.95\times10^{6}~\text{s}=57.3~\text{days}.
+\end{equation}
+The model gives \tcvH~days.
+

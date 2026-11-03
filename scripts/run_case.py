@@ -35,8 +35,9 @@ sys.path.insert(0, str(ROOT))
 from cryosand import scenario as S  # noqa: E402
 from cryosand.core import constants as C  # noqa: E402
 from cryosand.core import properties as props  # noqa: E402
-from cryosand.core.types import UllageClosure  # noqa: E402
+from cryosand.core.types import Design, UllageClosure  # noqa: E402
 from cryosand.layers import l4_cooling as L4  # noqa: E402
+from cryosand.layers import l5_closure as L5  # noqa: E402
 from cryosand.model import (ClosedTankSpec, LiquidFullError, stored_energy,  # noqa: E402
                             conduction_anchor_fraction)
 from cryosand import trade as T  # noqa: E402
@@ -49,12 +50,13 @@ SWEEPABLE = ("radius", "fill", "days", "p_vent", "surf_fraction")
 
 # ------------------------------------------------------------------ core ---
 def run(p: S.Params, fluid: str, env: str, radius: float, fill: float, days: float,
-        p_vent: float, surf_fraction: float) -> dict:
+        p_vent: float, surf_fraction: float, storage_margin: float = 0.0,
+        wall_penalty: bool = False) -> dict:
     """Evaluate one case. Returns a flat dict of SI results (plus *_days keys)."""
     e = S.environment(p, env)
     sat = S.saturated(fluid, p)
     g = S.tank(p, radius, fill)
-    c = S.trade_case(p, fluid, e["T_s"], radius)
+    c = S.trade_case(p, fluid, e["T_s"], radius, p_vent, wall_penalty)
     t = days * DAY
     out = dict(fluid=fluid, env=env, radius=radius, fill=fill, days=days, p_vent=p_vent,
                surf_fraction=surf_fraction, T_sat=sat["T_sat"], h_fg=sat["h_fg"],
@@ -77,7 +79,7 @@ def run(p: S.Params, fluid: str, env: str, radius: float, fill: float, days: flo
                A_rad_zbo=L4.radiator_area(Q_zbo + W, p.eps_rad, p.T_rad, C.T_DEEP_SPACE),
                m_zbo=m_zbo, **{f"zbo_{k}": v for k, v in T.zbo_breakdown(c, n_zbo).items()})
     out["winner_vented"] = "passive" if m_pas < m_zbo else "ZBO"
-    out["t_star_vented_days"] = T.t_crossover(c, UllageClosure.VENTED, 0.0) / DAY
+    out["t_star_vented_days"] = T.t_crossover(c, UllageClosure.VENTED, 0.0, (Design.ZBO,)) / DAY
 
     # surface-bound layer size: an explicit --surf-fraction, or the per-case
     # conduction anchor (PHASE2.md D3) from this duration's passive leak.
@@ -96,12 +98,16 @@ def run(p: S.Params, fluid: str, env: str, radius: float, fill: float, days: flo
             if closure is UllageClosure.SURFACE and anchor_failed:
                 raise LiquidFullError("conduction anchor undefined: warm zone liquid-full")
             E = stored_energy(closure, fluid, g, p.P_storage, ClosedTankSpec(p_vent, f))
+            E = L5.usable_energy(E, storage_margin)
         except LiquidFullError:
             out.update({f"E_store_{tag}": math.nan, f"t_hold_{tag}_days": math.nan,
-                        f"t_star_{tag}_days": math.nan, f"liquid_full_{tag}": True})
+                        f"t_star_{tag}_days": math.nan, f"t_star_{tag}_fair_days": math.nan,
+                        f"liquid_full_{tag}": True})
             continue
         out.update({f"E_store_{tag}": E, f"t_hold_{tag}_days": E / Q_pas / DAY,
-                    f"t_star_{tag}_days": T.t_crossover(c, closure, E) / DAY,
+                    f"t_star_{tag}_days": T.t_crossover(c, closure, E, (Design.ZBO,)) / DAY,
+                    f"t_star_{tag}_fair_days":
+                        T.t_crossover(c, closure, E, (Design.PARTIAL, Design.ZBO)) / DAY,
                     f"liquid_full_{tag}": False})
     return out
 
@@ -124,17 +130,20 @@ def show(r: dict) -> None:
     print(f"Boil-off (passive) {r['mdot_boil'] * DAY:.2f} kg/day   "
           f"ZBO cooler input {r['W_in_zbo']:.0f} W, radiator {r['A_rad_zbo']:.1f} m2")
     print(f"\nLighter at {r['days']:g} days (vented): {r['winner_vented']}")
-    print("\nCrossover t* [days]   vented {:.1f}   surface bound (m_surf/m_liq = {:g}) {}   "
-          "homogeneous bound {}".format(
-              r["t_star_vented_days"], r["surf_fraction"], _d(r, "t_star_surf_days"),
-              _d(r, "t_star_hom_days")))
-    print("Hold time to vent [days]           surface {}   homogeneous {}".format(
+    print("\nCrossover t* [days]   vented {:.1f}   (surface m_surf/m_liq = {:g})".format(
+        r["t_star_vented_days"], r["surf_fraction"]))
+    print("  report-1 (vented + hold)   surface {}   homogeneous {}".format(
+        _d(r, "t_star_surf_days"), _d(r, "t_star_hom_days")))
+    print("  fair (max of vented, hold) surface {}   homogeneous {}".format(
+        _d(r, "t_star_surf_fair_days"), _d(r, "t_star_hom_fair_days")))
+    print("Hold time to vent [days]       surface {}   homogeneous {}".format(
         _d(r, "t_hold_surf_days"), _d(r, "t_hold_hom_days")))
 
 
 def _d(r, k):
-    return "LIQUID-FULL" if r.get(k.replace("t_star", "liquid_full").replace("t_hold", "liquid_full")
-                                  .replace("_days", "")) else f"{r[k]:.1f}"
+    flag = (k.replace("t_star", "liquid_full").replace("t_hold", "liquid_full")
+            .replace("_fair_days", "").replace("_days", ""))
+    return "LIQUID-FULL" if r.get(flag) else f"{r[k]:.1f}"
 
 
 SWEEP_COLS = ["layers_passive", "Q_leak_passive", "m_passive", "m_zbo", "winner_vented",
@@ -195,6 +204,10 @@ def main(argv=None) -> None:
     ap.add_argument("--surf-fraction", type=float, default=None,
                     help="surface bound m_surf/m_liquid in (0, 1] "
                          "(default: per-case conduction anchor, PHASE2.md D3)")
+    ap.add_argument("--storage-margin", type=float, default=0.0,
+                    help="usable-energy haircut for closed tanks, in [0, 1) (default 0)")
+    ap.add_argument("--wall-penalty", action="store_true",
+                    help="add the closed-tank wall pressure penalty (provisional register values)")
     ap.add_argument("--sweep", help=f"PARAM=start:stop:n, PARAM in {SWEEPABLE}; "
                                     "log-spaced if prefixed log:, e.g. surf_fraction=log:1e-4:1:9")
     ap.add_argument("--save", metavar="NAME", help="save to runs/<timestamp>_NAME.json/.csv")
@@ -210,7 +223,8 @@ def main(argv=None) -> None:
                 radius=p.radius if a.radius is None else a.radius,
                 fill=p.fill if a.fill is None else a.fill, days=a.days,
                 p_vent=p.P_vent if a.p_vent is None else a.p_vent,
-                surf_fraction=a.surf_fraction)
+                surf_fraction=a.surf_fraction, storage_margin=a.storage_margin,
+                wall_penalty=a.wall_penalty)
 
     if a.sweep:
         param, spec = a.sweep.split("=", 1)

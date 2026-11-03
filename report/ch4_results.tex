@@ -1,0 +1,233 @@
+%=====================================================================
+\chapter{Preliminary Results}\label{ch:results}
+
+The results in this chapter use CoolProp properties throughout. Several specific masses are still
+provisional (Section~\ref{sec:register}). The numbers therefore show the structure of the trade. The values
+are not final predictions.
+
+\section{Baseline Case}
+Table~\ref{tab:baseline} defines the baseline case. The tank is a cylinder with hemispherical ends.
+
+\begin{table}[H]
+\centering
+\caption{Baseline case definition.}
+\label{tab:baseline}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{7.2cm}>{\raggedright\arraybackslash}p{8.3cm}@{}}
+\toprule
+Parameter & Value, SI (US)\\
+\midrule
+Propellant & \LHt\ (also \LOt\ and \LCHf)\\
+Environment & LEO, 400~km (1.31$\times10^6$~ft) altitude\\
+Tank radius $r$; cylinder length $L=1.5\,r$ & 2.0~m (6.56~ft); 3.0~m (9.84~ft)\\
+Volume $V$; outer area $A$ & \Vbase~m$^3$ (\fpeval{round(\Vbase*35.3147,0)}~ft$^3$);
+  \Abase~m$^2$ (\fpeval{round(\Abase*10.7639,0)}~ft$^2$)\\
+Fill fraction; storage pressure & 90\%; 1~atm (14.7~psi)\\
+Vent pressure (closed tank) & 3~bar (43.5~psi)\\
+Liquid mass (\LHt) & \mliqH~kg (10{,}011~lb)\\
+MLI design unit & 10 layers, 8.33~mm (0.328~in), 0.2~kg/m$^2$ (0.041~lb/ft$^2$)\\
+Cooler reject and radiator temperature & 300~K (540~\degR)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Environment, Heat Leak and Wall}\label{sec:res-env}
+Table~\ref{tab:env} lists the absorbed flux and the outer-surface temperature for three environments,
+with $\alpha_s/\varepsilon=0.32/0.86$. In LEO the view factor to the Earth is $F_E=\FLeo$.
+
+\begin{table}[H]
+\centering
+\caption{Absorbed flux and outer-surface temperature for three environments.}
+\label{tab:env}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Environment & $q_{abs}$, W/m$^2$ (Btu/(h$\cdot$ft$^2$)) & $T_s$, K (\degR)\\
+\midrule
+LEO, 400~km & \qLeo\ (\fpeval{round(\qLeo*0.316998,1)}) & \TsLeo\ (\fpeval{round(\TsLeo*1.8,0)})\\
+Deep space, 1~AU & \qDeep\ (\fpeval{round(\qDeep*0.316998,1)}) & \TsDeep\ (\fpeval{round(\TsDeep*1.8,0)})\\
+Mars transfer, 1.52~AU & \qMars\ (\fpeval{round(\qMars*0.316998,1)}) & \TsMars\ (\fpeval{round(\TsMars*1.8,0)})\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+One sub-blanket has a resistance of \Rblanket~K/W (\fpeval{round(\Rblanket*0.527535,2)}~$^{\circ}$F$\cdot$h/Btu).
+The wall resistance is $R_{wall}=\Rwall$~K/W, which is $\WallRatio$ times the resistance of one
+sub-blanket. This result holds even with a deliberately low wall conductivity of 10~W/(m$\cdot$K)
+(5.78~Btu/(h$\cdot$ft$\cdot^{\circ}$F)). The wall is therefore negligible, and this is computed, not
+assumed. At the \LHt\ ZBO optimum (\nzH\ layers, $\Qd_{leak}=\QzH$~W or
+\fpeval{round(\QzH*3.41214,1)}~Btu/h), the struts carry about \StrutShareH\% of the leak.
+
+\section{Cryocooler Asymmetry}
+Figure~\ref{fig:cooler} and Table~\ref{tab:cooler} show the thermodynamic core of the trade. Removing
+heat at 20~K (36~\degR) costs about 16 times more electrical power than removing it at 90~K
+(162~\degR). The radiator area follows the same trend. Zero boil-off is therefore inexpensive for
+\LOt\ and expensive for \LHt.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{fig1_cooler_asymmetry.pdf}
+\caption{Specific power (left) and radiator area per 100~W (341~Btu/h) of lift (right) versus cold-end
+temperature, for $T_h=T_{rad}=300$~K (540~\degR) and $\varepsilon_{rad}=0.9$.}
+\label{fig:cooler}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Specific power and radiator area per 100~W (341~Btu/h) of lift for each propellant.}
+\label{tab:cooler}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Propellant & $T_c$, K (\degR) & Ideal $\phi$ & $\eta$ & $\phi$ & $A_{rad}$, m$^2$ (ft$^2$)\\
+\midrule
+\LHt & 20.4 (36.7) & 13.7 & 0.075 & \PhiH & \ArH\ (\fpeval{round(\ArH*10.7639,0)})\\
+\LOt & 90.2 (162.4) & 2.33 & 0.20 & \PhiO & \ArO\ (\fpeval{round(\ArO*10.7639,0)})\\
+\LCHf & 111.7 (201.1) & 1.69 & 0.20 & \PhiM & \ArM\ (\fpeval{round(\ArM*10.7639,0)})\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Mass Breakdown at the Crossover}
+Table~\ref{tab:mass} compares the optimized passive and ZBO designs for the baseline \LHt\ tank at the
+vented crossover. The two totals agree to within 1~kg (2~lb), which is the definition of the crossover.
+The two designs choose different insulation. The passive design uses more insulation, because every
+watt saved also saves boil-off.
+
+\begin{table}[H]
+\centering
+\caption{Mass breakdown of the optimized passive and ZBO designs, \LHt, LEO, $r=2$~m (6.56~ft), 57~days.}
+\label{tab:mass}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{4.2cm}cc@{}}
+\toprule
+Term & Formula & Passive (70 layers) & ZBO (60 layers)\\
+ & & kg (lb) & kg (lb)\\
+\midrule
+Insulation & $n\,\rho_{A,blanket}\,A$ & 123.2 (271.6) & 105.6 (232.8)\\
+Cryocooler & Eq.~\eqref{eq:strobridge} & 0 & 56.0 (123.5)\\
+Power system & $s_{pow}W_{in}$ & 0 & 63.1 (139.1)\\
+Radiator & $s_{rad}A_{rad}$ & 0 & 30.7 (67.7)\\
+Boil-off & $\Qd_{leak}\,t/h_{fg}$ & 131.6 (290.1) & 0\\
+\midrule
+\textbf{Total} & & \textbf{254.7 (561.5)} & \textbf{255.4 (563.1)}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For the passive design the heat leak is 11.99~W (40.9~Btu/h), of which the struts carry 1.19~W
+(4.06~Btu/h). The resulting boil-off is 2.31~kg/day (5.09~lb/day). The ZBO cooler draws 2{,}524~W
+(8{,}612~Btu/h) and needs a 6.14~m$^2$ (66.1~ft$^2$) radiator. Appendix~\ref{app:hand} checks these
+values by hand.
+
+\section{Vented Crossover and the First Crossover Map}
+Figure~\ref{fig:dur} shows the minimum mass of each strategy versus mission duration. The vented
+crossover is $t^*=\tcvH$~days for \LHt\ and $\tcvO$~days for \LOt. For \LCHf\ it is \tsM~days.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{fig2_mass_vs_duration.pdf}
+\caption{Minimum mass penalty versus mission duration for the passive (vented) and ZBO designs, each
+optimized over insulation; the marker shows the crossover (1~kg = 2.205~lb).}
+\label{fig:dur}
+\end{figure}
+
+With the Strobridge correlation, the mass of the cooler per watt falls as $\Qd^{-0.3}$. A larger leak
+therefore buys cheaper watts, and $t^*$ drifts weakly with tank size and environment.
+Figure~\ref{fig:map} is the first crossover map. For \LHt\ in LEO, $t^*$ falls from \tsHsmall\ to
+\tsHbig~days as the radius grows from 0.75 to 5~m (2.5 to 16.4~ft). For \LOt\ it falls from \tsOsmall\
+to \tsObig~days. The environment changes $t^*$ by at most \EnvSpread\%. This weak dependence agrees with
+Eq.~\eqref{eq:tstar}, in which size and environment enter only through the cooler economy of scale.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{fig3_crossover_map.pdf}
+\caption{First crossover map (vented closure): crossover duration versus tank radius for three
+propellants and three environments (1~m = 3.281~ft).}
+\label{fig:map}
+\end{figure}
+
+Table~\ref{tab:plachta} compares these values with Plachta and Kittel \cite{plachta2003}. The \LHt\
+result agrees closely. The \LOt\ and methane results are several times shorter. The MLI model of that
+study (a Lockheed correlation with a degradation factor) and its heat-rejection assumptions differ from
+the present ones. Reconciling the two is part of the parameter-register work.
+
+\begin{table}[H]
+\centering
+\caption{Vented crossover in LEO compared with Plachta and Kittel \cite{plachta2003}.}
+\label{tab:plachta}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Propellant & CryoSand, $r=2$~m (6.56~ft), days & Plachta and Kittel \cite{plachta2003}\\
+\midrule
+\LHt & \tcvH & about two months\\
+\LOt & \tcvO & less than one week\\
+\LCHf & \tsM & about two weeks\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Closed Tank: Effect of the Ullage Closure}
+A closed tank first absorbs $E_{store}$, and the crossover shifts by about $t_{hold}$
+(Eq.~\eqref{eq:shift}). Figure~\ref{fig:hold} shows the hold time to 3~bar (43.5~psi) versus the
+interface-layer fraction $f$. Both bounds are computed exactly with CoolProp.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{fig4_hold_time_band.pdf}
+\caption{Hold time to 3~bar (43.5~psi) versus interface-layer mass fraction for the two-zone surface
+bound, with the homogeneous bound (squares), the conduction anchor (diamonds) and the vented crossover
+(dashed); dotted segments mark layers that dry out before 3~bar.}
+\label{fig:hold}
+\end{figure}
+
+Table~\ref{tab:hold} lists the hold times for \LHt\ and \LOt. The homogeneous bound holds for
+\thomH~days (\LHt) and \thomO~days (\LOt). Both values exceed the vented crossover. A thin layer
+($f=10^{-3}$) holds for only a few days. The conduction anchor gives about 25~days for both propellants.
+
+\begin{table}[H]
+\centering
+\caption{Hold time in days to 3~bar (43.5~psi) under each closure, LEO, $r=2$~m (6.56~ft), 90\% fill.}
+\label{tab:hold}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Propellant & Heat load, W (Btu/h) & $f=10^{-3}$ & Conduction anchor & Homogeneous\\
+\midrule
+\LHt & \QholdH\ (\fpeval{round(\QholdH*3.41214,1)}) & \thsH & \tcondH\ ($f=\fcondH$) & \thomH\\
+\LOt & \QholdO\ (\fpeval{round(\QholdO*3.41214,0)}) & \thsO & \tcondO\ ($f=\fcondO$) & \thomO\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:closed} carries these closures through the full trade. The \LHt\ crossover spans
+\tcvH\ to \tchH~days, a factor of about 7. The \LOt\ crossover spans \tcvO\ to \tchO~days. Even the
+physically anchored conduction layer moves the \LHt\ crossover from \tcvH\ to \tccH~days.
+
+\begin{table}[H]
+\centering
+\caption{Crossover $t^*$ in days under each closure, LEO, $r=2$~m (6.56~ft), 90\% fill, vent at 3~bar
+(43.5~psi).}
+\label{tab:closed}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Propellant & Vented & Surface, $f=10^{-3}$ & Conduction anchor & Homogeneous\\
+\midrule
+\LHt & \tcvH & \tcsH & \tccH\ ($f=\fcondH$) & \tchH\\
+\LOt & \tcvO & \tcsO & \tccO\ ($f=\fcondO$) & \tchO\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Below $f\approx\fdryH$ (\LHt) and $\fdryO$ (\LOt), the layer evaporates completely before 3~bar. The
+model then neglects condensation back onto the cold liquid. That choice can only speed up the pressure
+rise, so the curve remains a valid fast bound.
+
+\section{Summary of Findings}
+The preliminary results support the following findings, within the stated assumptions:
+\begin{itemize}
+\item Partial refrigeration is never mass-optimal in this model. The best design is either passive or
+      full ZBO.
+\item For constant specific masses, the vented crossover is $t^*=h_{fg}\mu_{act}$. It depends only on
+      the propellant and the refrigeration chain.
+\item The vented \LHt\ crossover in LEO is \tcvH~days. It varies by about 30\% with tank size and by at
+      most \EnvSpread\% with environment.
+\item The ullage closure moves the crossover. For \LHt\ the bracket is \tcvH--\tchH~days. First answer
+      to Objective R: the well-mixed assumption affects the architecture decision, not only the vent
+      schedule.
+\end{itemize}

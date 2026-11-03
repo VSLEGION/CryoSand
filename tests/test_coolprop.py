@@ -136,6 +136,19 @@ def test_run_steady_matches_trade():
     assert math.isclose(r.mass.m_penalty, m_zbo, rel_tol=1e-9)
 
 
+def test_vented_definitions_agree():
+    """VENTED: the fair and report-1 crossover definitions coincide (baseline
+    LH2 = 57.3 d). PHASE2.md D2."""
+    from cryosand import scenario as S, trade as T
+    from cryosand.core.types import Design
+    p = S.load_params()
+    c = S.trade_case(p, "Hydrogen", S.environment(p, "leo")["T_s"])
+    fair = T.t_crossover(c, UllageClosure.VENTED, 0.0, (Design.PARTIAL, Design.ZBO)) / 86400.0
+    rep1 = T.t_crossover(c, UllageClosure.VENTED, 0.0, (Design.ZBO,)) / 86400.0
+    assert math.isclose(fair, rep1, rel_tol=1e-9)
+    assert math.isclose(fair, 57.3, abs_tol=0.1)
+
+
 def test_run_case_reproduces_report_baseline():
     """scripts/run_case.py agrees with the report (LH2, LEO, r = 2 m)."""
     import importlib.util
@@ -148,5 +161,5 @@ def test_run_case_reproduces_report_baseline():
     p = S.load_params()
     r = rc.run(p, "Hydrogen", "leo", 2.0, 0.9, 57.27, 3.0e5, 1.0)
     assert r["t_star_vented_days"] == pytest.approx(57.27, abs=0.05)
-    assert r["t_star_hom_days"] == pytest.approx(377.3, abs=0.5)
+    assert r["t_star_hom_days"] == pytest.approx(376.8, abs=0.5)  # WP4 h_fg(P_vent); was 377.3
     assert r["t_star_surf_days"] == pytest.approx(r["t_star_hom_days"], rel=1e-9)  # collapse

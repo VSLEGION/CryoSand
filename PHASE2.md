@@ -158,7 +158,7 @@ Baseline: LH2, LEO 400 km, r = 2 m, L = 1.5 r, 90 % fill, 1 atm storage, vent 3 
 | Radiator flux | 413.4 W/m² at 300 K, ε = 0.9 |
 | Vented t* | 57.3 d (LH2), 1.6 d (LO2), 2.7 d (LCH4) |
 | Homogeneous E_store, hold | 2.11×10⁸ J, 204 d at 11.99 W |
-| Report-1 closed t* (LH2) | 60.4 d (f = 1e-3), 84.6 d (anchor), 377 d (homogeneous) |
+| Report-1 closed t* (LH2) | 55.9 d (f = 1e-3), 80.2 d (anchor), 376.8 d (homogeneous) — WP4 h_fg(P_vent); was 60.4 / 84.6 / 377 |
 | With controller mass 1.4× | 91.2 d (insulation fixed, report 1 App. A.5) |
 
 Any change that moves these must be intended and explained in the status log.
@@ -234,18 +234,18 @@ P       = PropsSI('P', 'D', m_w / V_w, 'U', u_w, fluid)
 ### WP2 — Fair closed-tank trade (D2) — research-critical
 
 Tasks:
-- [ ] `core/types.py`: `class Design(Enum): PASSIVE, PARTIAL, ZBO`.
-- [ ] `layers/l5_closure.py` (pure functions):
+- [x] `core/types.py`: `class Design(Enum): PASSIVE, PARTIAL, ZBO`.
+- [x] `layers/l5_closure.py` (pure functions):
   - `lift_partial(Q_leak, E_store, t) -> float` [W]
   - `mass_at_lift(...)` — mass breakdown for any lift, so tests can brute-force it.
-- [ ] `trade.py`:
+- [x] `trade.py`:
   - `design_mass(c, n, t, closure, design, E_store)`
   - `best_design(c, t, closure, design, E_store) -> (mass, n, Q_lift)`
   - `t_crossover(c, closure, E_store, active)` — `active` is a tuple from
     {PARTIAL, ZBO}; no default.
   - `partial_breakdown(...)`: insulation, cooler, power, radiator, boil-off, Q_lift, hold time.
-- [ ] `run_case.py`: print t* under both definitions for every closure.
-- [ ] Add the D2 derivation to METHODOLOGY.md as App. B.5.
+- [x] `run_case.py`: print t* under both definitions for every closure.
+- [x] Add the D2 derivation to METHODOLOGY.md as App. B.5.
 - [ ] Stretch: `cross_check(c, n, t, sized_under, run_under, f)` — size the PARTIAL
       cooler under one closure, run it under another; return time of first vent and
       propellant lost. Shows what the mixing assumption costs a real design.
@@ -356,15 +356,16 @@ Tests:
 
 Each item gets its control in the app when it lands.
 
-- [ ] **Vent pressure** as a TradeCase field and sweep variable (slider from just
+- [x] **Vent pressure** as a TradeCase field and sweep variable (slider from just
       above storage pressure to a register maximum). E_store recomputed per P_vent.
-- [ ] **Boil-off after first vent** uses h_fg at P_vent for closed closures.
+      (TradeCase.P_vent/h_fg_vent; run_case --p-vent sweepable; app slider. Slider max still fixed at 6 bar, not a register entry yet.)
+- [x] **Boil-off after first vent** uses h_fg at P_vent for closed closures.
       Test `test_vent_hfg_reduces_to_vented`: P_vent = P_store and E_store = 0 ⇒
       identical to vented.
-- [ ] **Storage margin** `storage_margin` in [0, 1): usable energy =
+- [x] **Storage margin** `storage_margin` in [0, 1): usable energy =
       (1 − margin)·E_store, applied to PASSIVE and PARTIAL alike.
       Tests: margin 0 reproduces WP2; margin → 1 reproduces vented.
-- [ ] **Tank-wall pressure penalty**, pure function, thin wall with a minimum gauge:
+- [x] **Tank-wall pressure penalty**, pure function, thin wall with a minimum gauge:
       cylinder t = SF·P·r/σ_allow, hemispheres half that.
       Penalty = m_wall(P_max of the design) − m_wall(P_base), floored at 0, where
       P_base is the pressure the tank is built for anyway (register). In orbit the
@@ -372,8 +373,9 @@ Each item gets its control in the app when it lands.
       PARTIAL; vented and ZBO stay at storage pressure. App toggle, off until its
       register entries are sourced; the fidelity banner says when it is off.
       Tests: zero when P_vent ≤ P_base; thickness matches a hand calculation.
-- [ ] **Liquid-full in sweeps** is a flagged result (`status = "liquid_full"`),
+- [x] **Liquid-full in sweeps** is a flagged result (`status = "liquid_full"`),
       never a crash and never dropped. Test at 95 % fill.
+      (run_case sweeps + app flag it now; the formal trade.sweep status column lands in WP7.)
 
 ### WP5 — Register, ranges and model options
 
@@ -525,3 +527,10 @@ Each item gets its control in the app when it lands.
 | 2026-11-02 | planning | PHASE2.md written | Baseline 57 passed / 1 skipped |
 | 2026-11-02 | WP0 | requirements pinned + README venv; PROJECT.md L0/§4 L5/§6 Design/§7/§11; run_case default f → conduction anchor (shared helper in model.py) | 57 passed / 1 skipped; run_case --days 57 vented t*=57.3 d, surface anchor f=0.0997 → 84.6 d (matches §4); plotly still to install before WP3 |
 | 2026-11-02 | WP1 | run_steady prices cooler via Strobridge (mass_breakdown takes pre-priced m_cooler); Cryocooler.specific_mass → s_cool_const (analytic-limit only); l5_closure D1 docstrings; added test_run_steady_matches_trade; linearity test rewritten to constant-kg/W limit | 58 passed / 1 skipped; reference numbers unchanged (254.7 / 255.4 kg, t*=57.3 / 84.6 / 377.3 d) |
+| 2026-11-02 | WP2 | fair closed-tank trade: Design enum; l5.lift_partial + mass_at_lift; trade.design_mass / best_design / partial_breakdown + t_crossover(active) (no default); run_case prints report-1 + fair t*; make_figures passes (ZBO,), numbers preserved (not re-run); 7 WP2 tests; METHODOLOGY App B.5 | 66 passed / 1 skipped; LH2 fair surface 61.2 / hom 203.8 d vs report-1 84.6 / 377.3 d; cross_check stretch deferred |
+| 2026-11-02 | WP3 home | installed + pinned plotly 7.1.0; cryosand/app: units, compute (AppCase + evaluate, no physics), figures (plotly), sidebar, streamlit_app Case Explorer; tests test_figures_build + test_app_baseline_numbers; a gitignored launch config | 68 passed / 1 skipped; app runs at baseline, cards + both plots + fair/report-1 crossovers. Remaining for Gate A: pages Inside_the_Tank + Insulation_and_Cooler, Sankey/pressure/cross-section figures, test_app_pages_run (WP3 slice 2) |
+| 2026-11-02 | WP3 Inside-the-Tank | compute.pressure_curves / estore_vs_f / sankey_flows; figures: pressure history, E_store-vs-f, tank cross-section, heat-flow Sankey; pages/1_Inside_the_Tank.py; sidebar keys (shared state across pages); Sankey added to home; tests test_pressure_and_estore_build + test_app_pages_run | 70 passed / 1 skipped; multipage app renders; fast (~25 d) vs slow (~204 d) pressure-rise bounds shown. Gate A remaining: Insulation_and_Cooler page |
+| 2026-11-02 | WP3 Insulation-and-Cooler | compute.leak_vs_layers / mass_vs_layers / specific_power_curve / radiator_temp_curve; figures (leak split, mass-vs-layers with optima, specific power, radiator-T optimum); pages/2_Insulation_and_Cooler.py; test_app_pages_run over all 3 pages | 70 passed / 1 skipped; **GATE A reached** - WP0-WP3 done, app runs at baseline across 3 pages, vented t*=57.3 d. Downloads/US-unit polish + the compare tray are later-WP polish |
+| 2026-11-02 | WP4 storage-margin | l5.usable_energy = (1-margin)*E_store; run_case --storage-margin; compute AppCase.storage_margin + sidebar slider; tests test_storage_margin_limits + test_evaluate_flags_liquid_full (95% fill) | 72 passed / 1 skipped; margin 0 unchanged, margin 0.5 halves hold times and pulls closed t* toward vented. Remaining WP4: vent pressure + h_fg(P_vent) (will intentionally shift closed numbers), tank-wall pressure penalty |
+| 2026-11-02 | WP4 h_fg(P_vent) | TradeCase.P_vent + h_fg_vent; scenario.trade_case takes p_vent; design_mass/partial_breakdown use h_fg(P_vent) for closed boil-off; run_case + compute pass the actual p_vent; tests test_vent_hfg_reduces_to_vented + test_closed_boiloff_uses_vent_hfg | 74 passed / 1 skipped. **Intended closed-number shift**: report-1 LH2 anchor 84.6→80.2, f=1e-3 60.4→55.9, homogeneous 377.3→376.8; fair surface 61.2→56.8, hom 203.8→203.7. Vented + hold times unchanged. Updated test_run_case_reproduces_report_baseline, test_figures_build, §4. **report/results_macros.tex now stale on closed numbers until make_figures is re-run (Gate C).** |
+| 2026-11-02 | WP4 tank-wall penalty | l2_wall.pressure_wall_gauge / pressure_wall_mass / wall_pressure_penalty (pure); data/parameters.yaml tank_structure (5 provisional SOURCE NEEDED entries); scenario Params + trade_case wall_penalty flag; TradeCase.wall_penalty + design_mass adds it to closed PASSIVE/PARTIAL; run_case --wall-penalty; app toggle + fidelity banner; tests wall_gauge_matches_hand_calc, wall_penalty_zero_below_base, wall_penalty_shifts_closed_crossover | 77 passed / 1 skipped. OFF by default -> numbers unchanged. ON at baseline: ~417 kg penalty (provisional) dominates and the closed crossovers collapse to ~0 d - closing the tank does not pay once structure is counted; revisit once sigma_allow/SF/P_base are sourced. **WP4 COMPLETE.** |

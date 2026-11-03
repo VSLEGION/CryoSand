@@ -1,0 +1,51 @@
+%=====================================================================
+\chapter{Catalogue of Verification Tests}\label{app:tests}
+
+Table~\ref{tab:alltests} lists every automated test. Parametrized tests run once per propellant, fill
+level or closure; the ``Cases'' column gives the number of runs. The suite has 58 runs: 57 pass and one is
+skipped until the validation data are entered.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{6.3cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{4.7cm}@{}}
+\caption{Automated verification tests.}\label{tab:alltests}\\
+\toprule
+Area & Test & Cases & Claim checked\\
+\midrule
+\endfirsthead
+\toprule
+Area & Test & Cases & Claim checked\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Network & {\small\texttt{test\_\allowbreak{}harmonic\_\allowbreak{}mean}} & 1 & Harmonic-mean face conductivity $k_f(2,6)=3$ exactly\\
+Network & {\small\texttt{test\_\allowbreak{}harmonic\_\allowbreak{}mean\_\allowbreak{}dominated\_\allowbreak{}by\_\allowbreak{}poor\_\allowbreak{}conductor}} & 1 & Face conductivity is limited by the poorer conductor\\
+Network & {\small\texttt{test\_\allowbreak{}series\_\allowbreak{}chain}} & 1 & Series resistances equal a hand sum to $10^{-10}$\\
+Network & {\small\texttt{test\_\allowbreak{}parallel}} & 1 & Parallel conductances add\\
+Network & {\small\texttt{test\_\allowbreak{}k\_\allowbreak{}bar\_\allowbreak{}linear\_\allowbreak{}exact}} & 1 & Temperature-averaged $k$ is exact for linear $k(T)$\\
+L0 & {\small\texttt{test\_\allowbreak{}view\_\allowbreak{}factor\_\allowbreak{}limits}} & 1 & View factor is 1/2 at zero altitude and 0 at infinity\\
+L0 & {\small\texttt{test\_\allowbreak{}surface\_\allowbreak{}temperature\_\allowbreak{}zero\_\allowbreak{}flux\_\allowbreak{}is\_\allowbreak{}sink}} & 1 & No absorbed flux gives the 4~K sink temperature\\
+L1 & {\small\texttt{test\_\allowbreak{}blankets\_\allowbreak{}in\_\allowbreak{}series\_\allowbreak{}scale\_\allowbreak{}as\_\allowbreak{}one\_\allowbreak{}over\_\allowbreak{}n}} & 1 & Four blankets leak one quarter of one blanket\\
+L1 & {\small\texttt{test\_\allowbreak{}struts\_\allowbreak{}are\_\allowbreak{}parallel}} & 1 & Struts add heat without changing the blanket path\\
+L2 & {\small\texttt{test\_\allowbreak{}wall\_\allowbreak{}cylinder\_\allowbreak{}tends\_\allowbreak{}to\_\allowbreak{}plane}} & 1 & Thin cylindrical wall equals a flat slab\\
+L2 & {\small\texttt{test\_\allowbreak{}wall\_\allowbreak{}is\_\allowbreak{}negligible\_\allowbreak{}but\_\allowbreak{}computed}} & 1 & Wall resistance is below $10^{-6}$ of one blanket\\
+L3 & {\small\texttt{test\_\allowbreak{}zero\_\allowbreak{}leak}} & 1 & Zero net heat gives exactly zero boil-off\\
+L3 & {\small\texttt{test\_\allowbreak{}hold\_\allowbreak{}time}} & 1 & Hold time is $E/\Qd$ and infinite at zero leak\\
+L3 & {\small\texttt{test\_\allowbreak{}m\_\allowbreak{}surf\_\allowbreak{}conduction\_\allowbreak{}consistent\_\allowbreak{}with\_\allowbreak{}semi\_\allowbreak{}infinite\_\allowbreak{}solution}} & 1 & Conduction anchor matches the analytic solution \cite{carslaw1959}\\
+L3 & {\small\texttt{test\_\allowbreak{}two\_\allowbreak{}zone\_\allowbreak{}collapses\_\allowbreak{}to\_\allowbreak{}homogeneous}} & 1 & At $f=1$ the warm zone is the whole tank\\
+L3 & {\small\texttt{test\_\allowbreak{}two\_\allowbreak{}zone\_\allowbreak{}warm\_\allowbreak{}zone\_\allowbreak{}shrinks\_\allowbreak{}with\_\allowbreak{}layer}} & 1 & The warm zone shrinks as the layer shrinks\\
+L4 & {\small\texttt{test\_\allowbreak{}carnot\_\allowbreak{}limits}} & 1 & Ideal specific power is 14~W/W at 20~K and 2.33~W/W at 90~K\\
+L4 & {\small\texttt{test\_\allowbreak{}radiator\_\allowbreak{}rejects\_\allowbreak{}lift\_\allowbreak{}plus\_\allowbreak{}work}} & 1 & Radiator rejects lift plus electrical work\\
+System & {\small\texttt{test\_\allowbreak{}zbo\_\allowbreak{}balance}} & 1 & Lift equal to the leak gives zero boil-off\\
+System & {\small\texttt{test\_\allowbreak{}crossover\_\allowbreak{}matches\_\allowbreak{}linearity\_\allowbreak{}result}} & 1 & Brute-force optimum reproduces $t^*=h_{fg}\mu_{act}$\\
+CoolProp & {\small\texttt{test\_\allowbreak{}hfg\_\allowbreak{}LH2\_\allowbreak{}sane}} & 1 & \LHt\ latent heat is 440--455~kJ/kg at 1~atm\\
+Bounds & {\small\texttt{test\_\allowbreak{}bounds\_\allowbreak{}ordered}} & 12 & Surface bound never stores more energy than the homogeneous bound\\
+Bounds & {\small\texttt{test\_\allowbreak{}bounds\_\allowbreak{}collapse}} & 12 & At $f=1$ the bounds agree to $10^{-10}$\\
+Bounds & {\small\texttt{test\_\allowbreak{}cp\_\allowbreak{}form\_\allowbreak{}violates\_\allowbreak{}ordering\_\allowbreak{}at\_\allowbreak{}high\_\allowbreak{}fill}} & 3 & Records why the $c_p$ form was replaced\\
+Bounds & {\small\texttt{test\_\allowbreak{}liquid\_\allowbreak{}full\_\allowbreak{}guard}} & 3 & A 95\% full tank raises an error for each propellant\\
+Bounds & {\small\texttt{test\_\allowbreak{}energy\_\allowbreak{}balance}} & 2 & Energy in equals energy stored to 0.5\% for both bounds\\
+Consistency & {\small\texttt{test\_\allowbreak{}trade\_\allowbreak{}leak\_\allowbreak{}matches\_\allowbreak{}layer\_\allowbreak{}physics}} & 1 & Trade leak formula equals the L1 leak\\
+Consistency & {\small\texttt{test\_\allowbreak{}register\_\allowbreak{}loads\_\allowbreak{}report\_\allowbreak{}baseline}} & 1 & Register reproduces the baseline inputs\\
+Consistency & {\small\texttt{test\_\allowbreak{}mass\_\allowbreak{}breakdowns\_\allowbreak{}sum\_\allowbreak{}to\_\allowbreak{}totals}} & 1 & Mass components sum to the totals\\
+Consistency & {\small\texttt{test\_\allowbreak{}run\_\allowbreak{}case\_\allowbreak{}reproduces\_\allowbreak{}report\_\allowbreak{}baseline}} & 1 & Case runner reproduces the reported crossovers\\
+Pending & {\small\texttt{test\_\allowbreak{}boiloff\_\allowbreak{}published}} & 1 (skipped) & Boil-off within 10\% of MHTB data, once entered\\
+\end{longtable}

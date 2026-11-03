@@ -105,3 +105,10 @@ class UllageClosure(Enum):
     VENTED = auto()
     HOMOGENEOUS = auto()   # slow bound
     SURFACE = auto()       # fast bound
+
+
+class Design(Enum):
+    """Cryocooler sizing for the closed-tank trade (PHASE2.md D2)."""
+    PASSIVE = auto()       # no cooler; vents after the hold time
+    PARTIAL = auto()       # 'just enough' lift: reaches P_vent at mission end
+    ZBO = auto()           # lifts the whole leak; zero boil-off

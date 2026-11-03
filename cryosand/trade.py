@@ -14,9 +14,10 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from cryosand.core.types import UllageClosure
+from cryosand.core.types import Design, UllageClosure
 from cryosand.layers import l1_insulation as L1
 from cryosand.layers import l4_cooling as L4
+from cryosand.layers import l5_closure as L5
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,10 @@ class TradeCase:
     s_rad: float           # kg/m^2
     q_rad: float           # W/m^2
     n_max: int = 180
+    P_vent: float = 0.0     # Pa, vent set point (0 = unset, e.g. hand-built cases)
+    h_fg_vent: float = 0.0  # J/kg at P_vent; closed boil-off vents here (WP4).
+    # When 0, closed boil-off falls back to the storage h_fg (WP2 behaviour).
+    wall_penalty: float = 0.0  # kg, extra wall mass for a closed PASSIVE/PARTIAL design (WP4)
 
 
 def Q_leak(c: TradeCase, n: int) -> float:
@@ -65,10 +70,21 @@ def best_zbo(c):
 
 
 def t_crossover(c: TradeCase, closure: UllageClosure, E_store: float,
-                t_lo: float = 3600.0, t_hi: float = 3.2e9) -> float:
-    """Mission duration [s] at which ZBO and passive optimum masses are equal."""
-    m_zbo = best_zbo(c)[0]
-    f = lambda t: best_passive(c, t, closure, E_store)[0] - m_zbo  # noqa: E731
+                active: tuple[Design, ...], t_lo: float = 3600.0,
+                t_hi: float = 3.2e9) -> float:
+    """Mission duration [s] where the best PASSIVE design and the best active
+    design weigh the same (PHASE2.md D2). `active` is a non-empty tuple of
+    Designs from {PARTIAL, ZBO}, with no default (D5): (ZBO,) is the report-1
+    definition (t* = t*_vented + t_hold) and (PARTIAL, ZBO) the fair one
+    (t* = max(t*_vented, t_hold)); for a vented tank the two coincide."""
+    if not active:
+        raise ValueError("active must be a non-empty tuple of Designs")
+
+    def f(t):
+        passive = best_design(c, t, closure, Design.PASSIVE, E_store)[0]
+        best_active = min(best_design(c, t, closure, d, E_store)[0] for d in active)
+        return passive - best_active
+
     if f(t_lo) > 0:
         return t_lo
     if f(t_hi) < 0:
@@ -102,3 +118,59 @@ def zbo_breakdown(c: TradeCase, n: int) -> dict:
                 m_cooler=L4.cooler_mass_strobridge(Q, c.T_cold, c.T_reject),
                 m_power=c.s_pow * phi * Q, m_radiator=c.s_rad * (1.0 + phi) * Q / c.q_rad,
                 m_lost=0.0)
+
+
+# ------------------------------------------------ three-design closed trade ---
+def _design_lift(design: Design, Q: float, E_store: float, t: float) -> float:
+    """Cryocooler lift [W] for a design: 0 (PASSIVE), the just-enough PARTIAL
+    lift, or the whole leak (ZBO)."""
+    if design is Design.PASSIVE:
+        return 0.0
+    if design is Design.ZBO:
+        return Q
+    if design is Design.PARTIAL:
+        return L5.lift_partial(Q, E_store, t)
+    raise ValueError(f"unknown design {design!r}")
+
+
+def design_mass(c: TradeCase, n: int, t: float, closure: UllageClosure, design: Design,
+                E_store: float) -> float:
+    """Mass penalty [kg] of one design at insulation n and duration t (PHASE2.md
+    D2). VENTED forces E_store = 0, where PARTIAL == ZBO and PASSIVE is the
+    vented passive design."""
+    Q = Q_leak(c, n)
+    E = 0.0 if closure is UllageClosure.VENTED else E_store
+    h_fg = c.h_fg if closure is UllageClosure.VENTED else (c.h_fg_vent or c.h_fg)
+    x = _design_lift(design, Q, E, t)
+    m = L5.mass_at_lift(n * c.rho_A_blanket * c.A, Q, x, E, t, h_fg, c.T_cold,
+                        c.T_reject, c.eta_carnot, c.s_pow, c.s_rad, c.q_rad).m_penalty
+    if closure is not UllageClosure.VENTED and design in (Design.PASSIVE, Design.PARTIAL):
+        m += c.wall_penalty                      # closed PASSIVE/PARTIAL reach P_vent (WP4)
+    return m
+
+
+def best_design(c: TradeCase, t: float, closure: UllageClosure, design: Design,
+                E_store: float):
+    """(mass [kg], n, Q_lift [W]) for the lightest insulation under one design."""
+    E = 0.0 if closure is UllageClosure.VENTED else E_store
+
+    def entry(n):
+        return (design_mass(c, n, t, closure, design, E_store), n,
+                _design_lift(design, Q_leak(c, n), E, t))
+
+    return min((entry(n) for n in range(1, c.n_max + 1)), key=lambda e: e[0])
+
+
+def partial_breakdown(c: TradeCase, n: int, t: float, closure: UllageClosure,
+                      E_store: float) -> dict:
+    """Components of the PARTIAL design [kg], plus its lift [W] and hold time [s]."""
+    Q = Q_leak(c, n)
+    E = 0.0 if closure is UllageClosure.VENTED else E_store
+    h_fg = c.h_fg if closure is UllageClosure.VENTED else (c.h_fg_vent or c.h_fg)
+    x = L5.lift_partial(Q, E, t)
+    bd = L5.mass_at_lift(n * c.rho_A_blanket * c.A, Q, x, E, t, h_fg, c.T_cold,
+                         c.T_reject, c.eta_carnot, c.s_pow, c.s_rad, c.q_rad)
+    net = Q - x
+    return dict(m_insulation=bd.m_insulation, m_cooler=bd.m_cooler, m_power=bd.m_power,
+                m_radiator=bd.m_radiator, m_lost=bd.m_lost, Q_lift=x,
+                t_hold=(E / net if net > 0.0 else math.inf))
