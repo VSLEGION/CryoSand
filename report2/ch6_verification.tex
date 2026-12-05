@@ -1,0 +1,56 @@
+%=====================================================================
+\chapter{Verification: What the Tests Prove, and What They Do Not}\label{ch:verif}
+
+\emph{The suite now holds 80 passing tests, plus one test skipped on purpose until the MHTB data are
+entered.}
+
+The rule from the first report still holds: where an analytic limit exists, the test is written before
+the physics~\cite{srinivasan2026}. Table~\ref{tab:tests} groups the tests added in this phase by the
+property they protect.
+
+\begin{table}[H]
+\centering
+\caption{Tests added in this phase, grouped by the property protected.}
+\label{tab:tests}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{11.6cm}@{}}
+\toprule
+Area & Examples of claims checked\\
+\midrule
+Three designs & Partial equals ZBO when $E_{store} = 0$; partial equals passive inside the hold time;
+  partial is never heavier than ZBO\\
+End-point result & A brute-force search over 10,001 lifts with Eq.~(\ref{eq:mcool}) finds the optimum at
+  $x = 0$ or $x = x_k$\\
+Crossover definitions & Constant-mass limit reproduces Eq.~(\ref{eq:tstar}) to $10^{-6}$; both
+  definitions give 57.3 days for the vented tank; the sign of the mass difference changes once when
+  differences below 1~kg are ignored\\
+Closed-tank completeness & Storage margin 0 keeps all of $E_{store}$ and $s \to 1$ recovers the vented
+  tank; $h_{fg}(P_{vent}) = h_{fg}$ and $E_{store} = 0$ recover the vented tank; post-vent boil-off uses
+  $h_{fg}(P_{vent})$\\
+Wall penalty & Gauge matches the hand calculation of Eq.~(\ref{eq:gauge}); penalty is zero at or below
+  $P_{base}$; penalty moves the closed crossover earlier and leaves the vented one unchanged\\
+Model options & Strut conductance equals $G_{ref}$ at $r = r_{ref}$; zero foam thickness reproduces the
+  baseline leak; $k_{ctrl} = 0$ leaves the ZBO mass unchanged and $k_{ctrl} = 1.4$ at fixed insulation
+  gives 91.2 days\\
+One cooler model & The steady model and the trade price the ZBO design identically to $10^{-9}$\\
+Liquid-full flag & At 95\% fill the homogeneous bound is flagged, not crashed or dropped\\
+Application & Every page runs at startup; the home page shows 57.3 days; the figure builders return the
+  expected traces\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The research-critical tests of the first report still pass against CoolProp properties: the ordering of
+the two bounds at every layer fraction, their exact collapse at $f = 1$, the liquid-full guard and energy
+closure within 0.5\%~\cite{srinivasan2026}.
+
+\section{Limits of the Verification}
+The tests show that the code solves the stated equations. They do not show two things.
+\begin{itemize}
+\item \textbf{Which crossing the search returns.} The sign-change test ignores mass differences below
+      1~kg. That is why it passes: inside the band of Section~\ref{sec:band}, the passive design regains
+      the lead by at most 0.2~kg. A new test should require the search to return the band edges.
+\item \textbf{Whether the equations describe a real tank.} No test yet compares the model with measured
+      data. That needs the MHTB boil-off data~\cite{martin2001} and the self-pressurization
+      data~\cite{aydelott1967,lin1991,vandresar1992} (Section~\ref{sec:nextsteps}).
+\end{itemize}

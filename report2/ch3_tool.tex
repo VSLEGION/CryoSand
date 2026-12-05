@@ -1,0 +1,100 @@
+%=====================================================================
+\chapter{The Interactive Tool: Experimenting with the Trade}\label{ch:tool}
+
+\emph{This chapter describes how the application is built and what each page shows. It starts with
+\texttt{streamlit run cryosand/app/streamlit\_app.py}.}
+
+A trade study is only as useful as the questions it lets a designer ask. CryoSand now runs as a three-page
+interactive application, built with Streamlit and Plotly, in which every number and plot updates as the
+user changes the case.
+
+\section{Architecture: No Physics in the Interface}
+The application holds no physics. The sidebar turns the user's inputs into one frozen case. A compute layer
+passes that case to the same model and trade functions that the report scripts use, and caches the
+results. Figure builders then turn the results into plots, and units are converted only for display
+(Fig.~\ref{fig:arch}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{fig3_1_architecture.png}
+\caption{Structure of the CryoSand application.}
+\label{fig:arch}
+\end{figure}
+
+This matters because the application and the report cannot disagree: they call the same functions. An
+automated test checks that the home page shows the vented crossover of 57.3~days at the baseline
+(Chapter~\ref{ch:verif}).
+
+\section{Three Pages, One Heat Path}
+The pages follow the heat the way the model does, from the whole case down to the tank and then the
+hardware.
+\begin{itemize}
+\item \textbf{Case Explorer} (Fig.~\ref{fig:gui1}) answers ``which design wins, and by how much?'' It
+      shows number cards for the outer-surface temperature, heat leak, boil-off, cooler power, radiator
+      area, masses and current winner; the crossover under each closure; the mass penalty versus mission
+      duration; the mass breakdown by design; and a heat-flow diagram of the ZBO design.
+\item \textbf{Inside the Tank} (Fig.~\ref{fig:gui2}) answers ``how long can the tank stay sealed?'' It
+      shows the pressure rise of the homogeneous (slow) and surface (fast) bounds up to the vent line;
+      the stored energy versus the surface-layer fraction $f$, with the conduction anchor marked; and a
+      cross-section of the tank with the warm layer drawn to scale.
+\item \textbf{Insulation and Cooler} (Fig.~\ref{fig:gui3}) answers ``where does the mass go?'' It shows
+      the heat leak versus the number of sub-blankets, split into blanket and strut paths; the mass
+      versus the number of sub-blankets, with the optima marked; the specific power versus cold-end
+      temperature; and the active mass versus radiator temperature.
+\end{itemize}
+The last plot shows that an optimum radiator temperature exists, near 263~K (473~\degR) for the
+baseline. The trade itself still holds the radiator at 300~K (540~\degR); optimizing it is left for
+later.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{gui_1_case_explorer.jpg}
+\caption{Case Explorer page, baseline \LHt\ tank at 57 days, fair definition.}
+\label{fig:gui1}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{gui_2_inside_the_tank.jpg}
+\caption{Inside the Tank page: pressure rise of both bounds, stored energy versus layer fraction, and
+tank cross-section.}
+\label{fig:gui2}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{gui_3_insulation_and_cooler.jpg}
+\caption{Insulation and Cooler page: heat leak and mass versus sub-blankets, specific power, and
+radiator-temperature optimum.}
+\label{fig:gui3}
+\end{figure}
+
+\section{Controls}
+Table~\ref{tab:controls} lists the sidebar controls. The selections persist as the user moves between pages.
+
+\begin{table}[H]
+\centering
+\caption{Sidebar controls of the application.}
+\label{tab:controls}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{3.8cm}@{}}
+\toprule
+Control & Range or choices & Baseline\\
+\midrule
+Propellant & \LHt, \LOt, \LCHf & \LHt\\
+Environment & Presets read from the parameter register & LEO, 400~km\\
+Tank radius & 0.5 to 5.0~m (1.6 to 16.4~ft) & 2.0~m (6.6~ft)\\
+Fill fraction & 10\% to 95\% & 90\%\\
+Mission duration & 1 day to 10 years, in 12 steps & 57 days\\
+Vent pressure & 1.5 to 6.0~bar (22 to 87~psi) & 3.0~bar (43.5~psi)\\
+Closures shown & Vented, homogeneous, surface & All three\\
+Surface-layer fraction $f$ & Conduction anchor, or $10^{-4}$ to 1 & Conduction anchor\\
+Storage margin $s$ & 0 to 0.9 & 0\\
+Tank-wall pressure penalty & On or off & Off\\
+Controller factor $k_{ctrl}$ & 0 to 1.4 & 0\\
+Crossover definition & Fair or report-1 & Fair\\
+Units & SI or US customary & SI\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All three closures appear side by side at startup. No closure is treated as the default answer.

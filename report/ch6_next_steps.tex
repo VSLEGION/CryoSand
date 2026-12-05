@@ -1,0 +1,81 @@
+%=====================================================================
+\chapter{Summary and Next Steps}\label{ch:plan}
+
+\section{Summary}
+The first phase of the project produced the following:
+\begin{itemize}
+\item a review of zero boil-off system studies, MLI performance, tank self-pressurization and the
+      available modeling tools, which identified an engineering gap and a research gap;
+\item a six-layer physical model that follows the heat from the environment to the liquid and converts
+      each design into mass;
+\item a tested Python implementation, with 57 passing automated tests;
+\item an initial study of a baseline \LHt\ tank in LEO, checked by hand calculations.
+\end{itemize}
+The initial study gives a vented crossover of \tcvH~days for the baseline \LHt\ tank. This value is
+preliminary, because several parameters are still placeholders.
+
+\section{Provisional Parameters}\label{sec:register}
+Table~\ref{tab:params} lists the parameters that set the crossover, with the status of each. A value
+marked ``provisional'' must be sourced before the results are published.
+
+\begin{table}[H]
+\centering
+\caption{Parameter register: value, status and effect on the results.}
+\label{tab:params}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{4.2cm}@{}}
+\toprule
+Parameter & Value, SI (US) & Status & Effect\\
+\midrule
+Saturation properties & CoolProp \cite{coolprop} & Sourced & $h_{fg}$, densities\\
+Cooler mass correlation & Eq.~\eqref{eq:strobridge} & Sourced \cite{plachta2003} & Cooler mass\\
+MLI areal density & 0.02~kg/m$^2$ (0.0041~lb/ft$^2$) per layer & Sourced \cite{plachta2003} & Insulation mass\\
+Fraction of Carnot $\eta$ & 0.075 (\LHt); 0.20 (\LOt, \LCHf) & Provisional & Sets $\phi$; $t^*$ scales strongly\\
+Power-system specific mass & 0.025~kg/W (0.055~lb/W) & Provisional & Largest ZBO term for \LHt\\
+Radiator areal density & 5~kg/m$^2$ (1.02~lb/ft$^2$), $\varepsilon=0.9$ & Provisional & Radiator mass\\
+MLI $k_{eff}$ & $3\times10^{-5}$~W/(m$\cdot$K) ($1.7\times10^{-5}$~Btu/(h$\cdot$ft$\cdot^{\circ}$F)) & Provisional & Leak per layer\\
+MLI thickness & 25~mm (0.98~in) per 30 layers & Provisional & Blanket resistance\\
+Strut conductance & 0.005~W/K (0.0095~Btu/(h$\cdot^{\circ}$F)) & Provisional & Leak insulation cannot stop\\
+Outer cover $\alpha_s/\varepsilon$ & 0.32/0.86 & Provisional \cite{gilmore2002} & Surface temperature\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Next Steps}
+The next phase of the project covers the following tasks:
+\begin{itemize}
+\item \textbf{Closed-tank trade.} Carry the homogeneous and two-zone bounds through the full trade and
+      compare the crossovers. This step answers Objective R.
+\item \textbf{Crossover map.} Sweep the crossover across tank size, environment and fill level
+      (Objective E).
+\item \textbf{Parameter register.} Source the provisional values in Table~\ref{tab:params}, and add the
+      temperature-dependent MLI correlation of Keller et al.\ \cite{keller1974}.
+\item \textbf{Validation.} Compare the predicted boil-off with the MHTB test data \cite{martin2001} to
+      within 10\%.
+\item \textbf{Tank wall.} Replace the 1-D wall with the Summer 2026 two-dimensional solver.
+\item \textbf{Interface.} Build the interactive interface and release the tool.
+\end{itemize}
+
+\section{Schedule to the December Milestone}
+Table~\ref{tab:schedule} lists the planned work to the December 2026 milestone.
+
+\begin{table}[H]
+\centering
+\caption{Plan to the December 2026 milestone.}
+\label{tab:schedule}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{12.1cm}@{}}
+\toprule
+Period & Task\\
+\midrule
+Done (September) & Literature review; model layers L0--L5; CoolProp tests; baseline study\\
+October & Carry both closed-tank bounds through the trade; first crossover map\\
+October & Source the register: power and radiator specific mass, strut $\int k\,dT$, MLI $k_{eff}(T)$;
+  reconcile the \LOt\ crossover\\
+October--November & Port the 2-D solver to L2 with axisymmetric geometry and a radiative boundary
+  condition; add fill fraction and vent pressure to the trade\\
+November & Validate against MHTB boil-off to 10\%; confirm energy closure below 0.5\%\\
+December & Crossover maps under all three closures; interactive interface; public release\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The CFD campaign of Spring 2027 will then locate real tanks between the two bounds.

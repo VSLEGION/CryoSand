@@ -1,0 +1,121 @@
+%=====================================================================
+\chapter{Open Issues and Plan}\label{ch:plan}
+
+The structure of the results is supported by the tests: the cooler asymmetry, end-point optimality, the
+closed-tank shift and the ordering of the bounds. The absolute crossover values are not yet final.
+Several key parameters are placeholders, and the model has not yet been compared with a real tank.
+
+\section{Parameter Register}\label{sec:register}
+Table~\ref{tab:params} lists the parameters that set the crossover, with the status of each. A value marked
+``provisional'' must be sourced before the results are published.
+
+\begin{table}[H]
+\centering
+\caption{Parameter register: value, status and effect on the results.}
+\label{tab:params}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{4.2cm}@{}}
+\toprule
+Parameter & Value, SI (US) & Status & Effect\\
+\midrule
+Saturation properties & CoolProp \cite{coolprop} & Sourced & $h_{fg}$, densities\\
+Cooler mass correlation & Eq.~\eqref{eq:strobridge} & Sourced \cite{plachta2003} & Cooler mass\\
+MLI areal density & 0.02~kg/m$^2$ (0.0041~lb/ft$^2$) per layer & Sourced \cite{plachta2003} & Insulation mass\\
+Fraction of Carnot $\eta$ & 0.075 (\LHt); 0.20 (\LOt, \LCHf) & Provisional & Sets $\phi$; $t^*$ scales strongly\\
+Power-system specific mass & 0.025~kg/W (0.055~lb/W) & Provisional & Largest ZBO term for \LHt\\
+Radiator areal density & 5~kg/m$^2$ (1.02~lb/ft$^2$), $\varepsilon=0.9$ & Provisional & Radiator mass\\
+MLI $k_{eff}$ & $3\times10^{-5}$~W/(m$\cdot$K) ($1.7\times10^{-5}$~Btu/(h$\cdot$ft$\cdot^{\circ}$F)) & Provisional & Leak per layer\\
+MLI thickness & 25~mm (0.98~in) per 30 layers & Provisional & Blanket resistance\\
+Strut conductance & 0.005~W/K (0.0095~Btu/(h$\cdot^{\circ}$F)) & Provisional & Leak insulation cannot stop\\
+Outer cover $\alpha_s/\varepsilon$ & 0.32/0.86 & Provisional \cite{gilmore2002} & Surface temperature\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Sensitivity to Extrapolated Parameters}
+The fraction of Carnot for a 20~K cooler at this lift, and the power-system specific mass, are
+extrapolated from general values. Table~\ref{tab:sens} shows the consequence if these values are not
+achieved. The estimates hold the insulation at the baseline choice and are computed by hand in
+Appendix~\ref{app:hand}.
+
+\begin{table}[H]
+\centering
+\caption{Approximate sensitivity of the vented \LHt\ crossover to two provisional parameters.}
+\label{tab:sens}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Parameter & Low value & Baseline & High value\\
+\midrule
+Fraction of Carnot $\eta$ & 0.10: 47~days & 0.075: 57~days & 0.05: 78~days\\
+$s_{pow}$, kg/W (lb/W) & 0.0125 (0.028): 44~days & 0.025 (0.055): 57~days & 0.05 (0.110): 85~days\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A less efficient cooler or a heavier power system delays the point at which ZBO pays off. For a mission
+near the crossover, the choice of strategy could therefore reverse. Every future map will be published
+with its sensitivity to $\eta$, $s_{pow}$ and $s_{rad}$.
+
+\section{Modeling Simplifications}
+The present model makes the following simplifications:
+\begin{itemize}
+\item \textbf{Steady, orbit-averaged heating.} One absorbed flux per environment; no eclipses,
+      attitude effects or detailed view factors.
+\item \textbf{Constant $k_{eff}$.} Real MLI conductivity depends strongly on the boundary temperatures.
+      The Lockheed correlation \cite{keller1974} is a planned upgrade.
+\item \textbf{Fixed strut conductance.} The same conductance is used for every tank size.
+\item \textbf{1-D wall.} The wall is negligible, so this has little effect on the results.
+\item \textbf{Tank structure not counted.} A tank designed for a higher vent pressure would be heavier.
+      That mass is missing from the closed-tank trade.
+\item \textbf{Simplified cooler.} The cold end sits at the propellant temperature, and the reject and
+      radiator temperatures are fixed at 300~K (540~\degR). No thermodynamic vent system is modeled.
+\item \textbf{Two-zone bound.} The cold liquid is treated as inert and incompressible. Both choices
+      keep the bound a valid fast bound.
+\item \textbf{Fill fraction.} At 95\% fill, all three propellants become liquid-full before 3~bar. The
+      model raises an error in that case rather than returning a wrong answer.
+\end{itemize}
+
+\section{Known Inconsistencies}
+Two inconsistencies were found during this phase and will be corrected:
+\begin{itemize}
+\item The steady single-design driver prices the cooler with a constant mass per watt. The trade, the
+      figures and the case runner use the Strobridge correlation. All numbers in this report use the
+      Strobridge correlation, but the two code paths should share one model.
+\item The default layer fraction in the case runner is $f=0.01$ (crossover 65.0~days for \LHt). This
+      report leads with the conduction anchor ($f\approx\fcondH$) because it has a physical basis. The
+      default will be changed to the anchor.
+\end{itemize}
+
+\section{Validation Still Required}
+Two validation steps remain:
+\begin{itemize}
+\item \textbf{Measured boil-off.} The model will be compared with the MHTB tank \cite{martin2001} to
+      within 10\%. The corresponding test is present but skipped until the data are in the register.
+\item \textbf{\LOt\ crossover.} The \LOt\ result is about three times shorter than that of Plachta and
+      Kittel \cite{plachta2003}. The difference will be traced to specific parameter choices.
+\end{itemize}
+
+\section{Schedule to the December Milestone}
+Table~\ref{tab:schedule} lists the planned work to the December 2026 milestone.
+
+\begin{table}[H]
+\centering
+\caption{Plan to the December 2026 milestone.}
+\label{tab:schedule}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{12.1cm}@{}}
+\toprule
+Period & Task\\
+\midrule
+Done (September) & CoolProp tests run; surface bound reformulated; ordering and collapse verified\\
+October, week 1 & Closed-tank crossover map across radius, environment and fill; unify cooler model\\
+October & Source the register: power and radiator specific mass, strut $\int k\,dT$, MLI $k_{eff}(T)$;
+  reconcile the \LOt\ crossover\\
+October--November & Port the 2-D solver to L2 with axisymmetric geometry and a radiative boundary
+  condition; add fill fraction and vent pressure to the trade\\
+November & Validate against MHTB boil-off to 10\%; confirm energy closure below 0.5\%\\
+December & Crossover maps under all three closures; interactive interface; public release\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The CFD campaign of Spring 2027 then locates real tanks inside the bracket established here. If
+two-phase CFD proves intractable, the project loses that refinement but keeps its main result.

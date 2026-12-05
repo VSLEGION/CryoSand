@@ -20,3 +20,5 @@ report/*.synctex.gz
 
 # OS
 .DS_Store
+HANDOFF.md
+CURRENT_STATE.md

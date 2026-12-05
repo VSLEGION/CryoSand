@@ -1,0 +1,18 @@
+A cryogenic propellant tank in space gains heat continuously, and each watt that reaches the liquid
+boils propellant away. A designer can accept that loss behind thicker multilayer insulation, or remove the
+heat with a cryocooler at the cost of the cooler, its power system and its radiator. The mission duration at
+which both strategies carry the same mass is the passive/active crossover. No open, inspectable tool was
+found that maps this crossover. In addition, nearly every fast storage model assumes a well-mixed tank,
+although real tanks stratify.
+
+This first report introduces CryoSand, an open trade-space tool for this decision. The report reviews the
+literature on zero boil-off storage, insulation performance and tank self-pressurization. It then presents
+the basic physics of the model, which follows the heat from the orbital environment to the liquid through
+six layers. Two closed-tank limits, a homogeneous bound and a two-zone surface bound, are defined to
+bracket the effect of the mixing assumption. The Python implementation uses CoolProp for all fluid
+properties and passes 57 automated tests.
+
+An initial study of a 2~m (6.6~ft) radius liquid hydrogen tank in low Earth orbit exercises every layer.
+Hand calculations reproduce the model outputs. The study gives a vented crossover of about \tcvH~days,
+close to a published NASA estimate. The next phase carries both closed-tank bounds through the trade and
+produces the first crossover map.

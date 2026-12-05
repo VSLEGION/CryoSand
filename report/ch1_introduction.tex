@@ -1,0 +1,81 @@
+%=====================================================================
+\chapter{Introduction}\label{ch:intro}
+
+\section{Motivation}
+Propellant depots, lunar landers and Mars transfer stages all need to store cryogenic propellant in space
+for weeks to years. Liquid hydrogen boils at about 20~K (36~\degR) at 1~atm (14.7~psi). The outer surface
+of an insulated tank in low Earth orbit (LEO) settles near 260~K (468~\degR). Heat therefore flows into
+the tank at all times.
+
+Each watt that reaches the liquid evaporates propellant at the rate $\md=\Qd/h_{fg}$. For \LHt, one watt
+(3.41~Btu/h) boils off about 0.19~kg (0.42~lb) per day. A designer has two ways to limit this loss:
+\begin{itemize}
+\item \textbf{Passive storage:} add multilayer insulation (MLI) and accept the remaining boil-off.
+\item \textbf{Active storage (zero boil-off, ZBO):} remove the heat leak with a cryocooler, which needs a
+      power system and a radiator.
+\end{itemize}
+
+The mass of the passive design grows with mission duration, because boil-off accumulates. The mass of
+the active design is mostly fixed hardware. Short missions therefore favor passive storage and long
+missions favor active storage. The duration at which both designs carry the same mass is called the
+\emph{passive/active crossover}, written $t^*$ in this report.
+
+\section{Problem Statement}
+The crossover moves with propellant, tank size and thermal environment. Published system studies give
+it for a few specific designs, but no open map of it was found (Chapter~\ref{ch:lit}). In addition, nearly
+every fast storage model treats the tank contents as perfectly mixed. Real tanks stratify, and their
+pressure can rise several times faster than a mixed-tank model predicts. Whether this simplification
+changes the crossover, or only the vent schedule, is not known.
+
+\section{Project Objectives}
+The project has two objectives:
+\begin{itemize}
+\item \textbf{Objective E (engineering):} build an open tool and use it to map $t^*$ across propellant,
+      tank scale, thermal environment and mission duration.
+\item \textbf{Objective R (research):} determine whether the well-mixed (homogeneous) tank assumption
+      moves $t^*$, or only changes the vent schedule.
+\end{itemize}
+
+\section{Approach}
+The model follows the heat from the Sun to the liquid, then converts every design choice into mass.
+Table~\ref{tab:layers} lists the six layers. Each layer is a set of pure functions with its own tests.
+
+\begin{table}[H]
+\centering
+\caption{Physics layers of the CryoSand model.}
+\label{tab:layers}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{8.2cm}@{}}
+\toprule
+Layer & Name & Governing relation\\
+\midrule
+L0 & Orbital environment & Radiative balance of the outer surface with a 4~K sink\\
+L1 & Insulation stack & MLI blankets in series; struts and pipes in parallel\\
+L2 & Tank wall & Fourier conduction (1-D slab at present)\\
+L3 & Ullage and liquid & Vented boil-off; homogeneous and two-zone closed-tank bounds\\
+L4 & Active cooling & Carnot limit, fraction of Carnot, radiator sizing\\
+L5 & System closure & Sum of insulation, cooler, power, radiator and lost-propellant masses\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Objective R is answered with a \emph{bounding argument} rather than with CFD. Two analytic closures
+bracket the real pressure rise of a closed tank:
+\begin{itemize}
+\item the homogeneous bound, which spreads the heat over the whole tank (slowest pressure rise);
+\item the two-zone surface bound, which puts all heat into a thin interface layer (fastest pressure rise).
+\end{itemize}
+Both bounds are carried through the full trade. If the crossover is the same under both, the mixing
+assumption is safe for architecture decisions. If the crossover differs, the gap measures how much
+fidelity matters. The CFD campaign planned for Spring 2027 then locates real tanks inside the bracket.
+
+\section{Scope of This Report}
+This first written report covers the start of the project in Fall 2026. The report presents:
+\begin{itemize}
+\item a review of the literature on cryogenic storage in space (Chapter~\ref{ch:lit});
+\item the basic physics of each model layer (Chapter~\ref{ch:model});
+\item the software implementation and its verification (Chapter~\ref{ch:impl});
+\item an initial study of a baseline hydrogen tank (Chapter~\ref{ch:study});
+\item a summary and the next steps (Chapter~\ref{ch:plan}).
+\end{itemize}
+Hand calculations for the baseline case are in Appendix~\ref{app:hand}, and derivations are in
+Appendix~\ref{app:deriv}.

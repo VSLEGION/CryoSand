@@ -1,0 +1,50 @@
+%=====================================================================
+\chapter{Derivation of the Three-Design Result}\label{app:deriv}
+
+\section{Optimum Lift of a Closed Tank}
+For fixed insulation and duration, write Eq.~(\ref{eq:mpen}) on the two sides of the hinge $x_k$ of
+Eq.~(\ref{eq:xk}).
+\begin{itemize}
+\item \textbf{For $0 \le x \le x_k$}, the vented term $(\Qd_{leak} - x)\,t - E_{store}$ is non-negative
+      and linear in $x$. The power and radiator masses are linear, and the cooler mass is concave,
+      because $d^2(x^{0.7})/dx^2 < 0$. The sum is concave, so its minimum on this interval lies at $x = 0$
+      or $x = x_k$.
+\item \textbf{For $x_k \le x \le \Qd_{leak}$}, nothing is vented, and the cooler, power and radiator
+      masses all increase with $x$. The minimum on this interval lies at $x = x_k$.
+\end{itemize}
+The global optimum is therefore $x = 0$ (passive) or $x = x_k$ (partial). When $E_{store} = 0$,
+$x_k = \Qd_{leak}$, and the partial design is the ZBO design.
+
+\section{Fair Crossover with Constant Specific Masses}
+Let the cooler, power and radiator cost the constant $\mu_{act}$ per watt lifted~\cite{srinivasan2026},
+and write $h_v = h_{fg}(P_{vent})$. At fixed insulation,
+\begin{equation}
+m_{pas} = m_{ins} + \frac{\max(\Qd_{leak}\, t - E_{store},\ 0)}{h_v}, \qquad
+m_{par} = m_{ins} + \mu_{act} \max\left( \Qd_{leak} - \frac{E_{store}}{t},\ 0 \right).
+\label{eq:b1}
+\end{equation}
+For $t \le t_{hold}$, both extra terms are zero, and the passive design wins the tie. For
+$t > t_{hold}$,
+\begin{equation}
+m_{pas} - m_{par} = \Qd_{leak} \left( 1 - \frac{t_{hold}}{t} \right) \left( \frac{t}{h_v} - \mu_{act}
+\right).
+\label{eq:b2}
+\end{equation}
+The first two factors are positive, so the sign follows the last one. The active design wins once
+$t > h_v\,\mu_{act}$ and $t > t_{hold}$, which gives the fair half of Eq.~(\ref{eq:tstar}).
+
+\section{Report-1 Crossover}
+Against the ZBO design, which lifts the whole leak,
+\begin{equation}
+m_{pas} - m_{ZBO} = \frac{\Qd_{leak}\,(t - t_{hold})}{h_v} - \mu_{act}\,\Qd_{leak}
+\end{equation}
+for $t > t_{hold}$. This is zero at $t = t_{hold} + h_v\,\mu_{act}$, the report-1 half of
+Eq.~(\ref{eq:tstar}).
+
+\section{Why the Re-Optimized Crossover Can Be a Band}
+In Eq.~(\ref{eq:b2}), $t_{hold} = E_{store}/\Qd_{leak}(n)$ depends on the number of sub-blankets $n$.
+The sign of the difference therefore depends on $n$, and the best passive and best partial designs can
+use different $n$. Because $n$ is an integer, the best passive mass jumps each time one more sub-blanket
+is needed to stay sealed, while the best partial mass changes smoothly. The difference between the two
+best designs can then change sign several times (Section~\ref{sec:band}). In the vented case,
+$t_{hold} = 0$ and the sign is the same for every $n$, so the crossover is unique.

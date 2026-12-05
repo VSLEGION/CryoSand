@@ -1,0 +1,53 @@
+%=====================================================================
+\chapter{Derivations of the Model Results}\label{app:deriv}
+
+\section{Absorbed Flux on a Sphere and View Factor to the Earth}
+A sphere of radius $r$ intercepts sunlight over its projected area $\pi r^2$ but has a surface area of
+$4\pi r^2$. The direct solar flux averaged over the surface is therefore $G_{\odot}/4$. The albedo and
+Earth-infrared contributions are proportional to the fraction of the view of the sphere occupied by the
+Earth, $F_E$. This gives Eq.~\eqref{eq:qabs}. The view factor from a small sphere to a large sphere of
+radius $R_E$, at a center distance $R_E+h$, is the standard result
+\begin{equation}
+F_E=\tfrac12\left[1-\sqrt{1-\left(\frac{R_E}{R_E+h}\right)^{2}}\,\right].
+\end{equation}
+It tends to 1/2 as $h\to0$, when the Earth fills half of the view, and to 0 as $h\to\infty$. Both limits
+are checked by tests.
+
+\section{End-Point Optimality of the Cryocooler Lift}
+For a fixed insulation choice and duration $t$, the mass penalty as a function of the lift
+$x=\Qd_{lift}\in[0,\Qd_{leak}]$ is
+\begin{equation}
+m_{pen}(x)=m_{ins}+c_1\,x^{0.7}+c_2\,x+\frac{\left(\Qd_{leak}-x\right)t}{h_{fg}},
+\end{equation}
+where $c_1x^{0.7}$ is the cooler mass (Eq.~\eqref{eq:strobridge}) and $c_2x$ collects the power and
+radiator masses. The last term is the boil-off of the uncovered leak. All terms are linear in $x$
+except $c_1x^{0.7}$, which is concave because $d^2(x^{0.7})/dx^2<0$. The sum of linear and concave
+functions is concave. A concave function on a closed interval attains its minimum at an end point.
+The optimum is therefore $x=0$ (passive) or $x=\Qd_{leak}$ (full ZBO).
+
+\section{Closed-Form Crossover}
+Let $\Qd(n)$ be the heat leak with $n$ sub-blankets, and let all specific masses be constant. The passive
+and active masses are
+\begin{equation}
+m_{pas}(n,t)=m_{ins}(n)+\Qd(n)\,\frac{t}{h_{fg}},\qquad m_{act}(n)=m_{ins}(n)+\Qd(n)\,\mu_{act}.
+\end{equation}
+The difference at the same $n$ is
+\begin{equation}
+m_{pas}(n,t)-m_{act}(n)=\Qd(n)\left(\frac{t}{h_{fg}}-\mu_{act}\right).
+\end{equation}
+The sign of this difference does not depend on $n$. If $t/h_{fg}<\mu_{act}$, every passive design is
+lighter than the active design with the same insulation. The best passive design is then lighter than
+the best active design. The reverse holds if $t/h_{fg}>\mu_{act}$. The crossover is therefore
+$t^*=h_{fg}\,\mu_{act}$ (Eq.~\eqref{eq:tstar}). With the Strobridge correlation, $\mu_{act}$ depends
+weakly on $\Qd$, which introduces a weak dependence on tank size and environment.
+
+\section{Closed-Tank Shift of the Crossover}
+A closed tank absorbs $E_{store}$ before it first vents. For $t>t_{hold}=E_{store}/\Qd(n)$, the lost mass
+is
+\begin{equation}
+m_{lost}=\frac{\Qd(n)\,t-E_{store}}{h_{fg}}=\Qd(n)\,\frac{t-t_{hold}}{h_{fg}}.
+\end{equation}
+This is the vented result with $t$ replaced by $t-t_{hold}$. Repeating the argument of the previous
+section gives $t^*_{closed}-t_{hold}=h_{fg}\,\mu_{act}$, which is Eq.~\eqref{eq:shift}. Because $t_{hold}$
+depends on $n$, the shift is exact only when the insulation is held fixed.
+
