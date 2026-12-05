@@ -1,0 +1,44 @@
+%=====================================================================
+\chapter{Hand Check of a Fair Closed-Tank Crossover}\label{app:hand}
+
+A model is only as trustworthy as the numbers that can be reproduced without it. This appendix checks the fair
+crossover of the \LCHf\ surface bound, 156.5~days, by hand. Saturation properties at 1~atm come from the
+model output: $T_{sat} = 111.67$~K (201.0~\degR) and $h_{fg} = 510.8$~kJ/kg (219.6~Btu/lb). The outer
+surface is at $T_s = 259.0$~K (466~\degR), as in the first report~\cite{srinivasan2026}.
+
+\section{Leak and Hold Time with One Sub-Blanket}
+With $R_{blanket} = 3.158$~K/W and $\Delta T = 259.0 - 111.67 = 147.35$~K,
+\begin{equation}
+\Qd_{leak}(1) = \frac{147.35}{3.158} + 0.005 \times 147.35 = 46.66 + 0.74 = 47.40~\text{W}.
+\end{equation}
+This is 161.7~Btu/h. The surface bound stores $E_{store} = 6.409\times10^{8}$~J, so
+\begin{equation}
+t_{hold}(1) = \frac{6.409\times10^{8}}{47.40} = 1.352\times10^{7}~\text{s} = 156.5~\text{days}.
+\end{equation}
+Up to this duration, the one-sub-blanket passive design does not vent. Its mass is the insulation alone,
+$1 \times 0.2 \times 87.96 = 17.6$~kg (38.8~lb). The partial design with the same insulation needs no
+lift, so the two tie and the passive design wins.
+
+\section{Just After the Hold Time}
+At $t = 160$~days ($1.382\times10^{7}$~s), the passive design has two options:
+\begin{itemize}
+\item keep one sub-blanket and vent; it loses at least $47.40/510{,}800 = 9.28\times10^{-5}$~kg/s, or
+      8.0~kg (17.7~lb) per day, because $h_{fg}(P_{vent})$ is smaller than $h_{fg}$ at 1~atm; after
+      3.5~days of venting its mass exceeds 45~kg;
+\item add a second sub-blanket and stay sealed, at 35.2~kg (77.6~lb).
+\end{itemize}
+The partial design keeps one sub-blanket and lifts
+\begin{equation}
+x_k = 47.40 - \frac{6.409\times10^{8}}{1.382\times10^{7}} = 1.04~\text{W}.
+\end{equation}
+With $\eta = 0.20$, the specific power is $\phi = (300 - 111.67)/(0.20 \times 111.67) = 8.43$. The
+cooler, power and radiator masses are
+\begin{align}
+m_{cool} &= 0.2 \times 1.04^{0.7} \left( \frac{188.33}{111.67} \right)^{1.45} = 0.44~\text{kg},\\
+m_{pow} &= 0.025 \times 8.43 \times 1.04 = 0.22~\text{kg},\\
+m_{rad} &= \frac{5 \times 1.04 \times 9.43}{413.4} = 0.12~\text{kg}.
+\end{align}
+The partial design therefore weighs $17.6 + 0.8 = 18.4$~kg (40.6~lb), against at least 35.2~kg for the
+best passive design. Less than one kilogram of cooler beats a second sub-blanket. The active design wins
+from the moment the hold time is passed, so the crossover is $t^* = 156.5$~days. The model gives
+156.5~days.
