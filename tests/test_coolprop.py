@@ -97,7 +97,24 @@ def test_energy_balance(closure, f):
 
 
 def test_boiloff_published():
-    pytest.skip("Awaiting MHTB / GFSSP demonstration-tank data in the Stage 1 register")
+    """L3 vented boil-off from the measured heat input vs the measured boil-off,
+    within 10 % (PHASE3.md WP5, MHTB check b). Skips with a clear message until
+    the owner supplies a `boiloff` dataset in data/validation/; un-skips
+    automatically once one is present."""
+    from cryosand import validation as V
+    from cryosand.layers import l3_ullage as L3
+    names = V.list_datasets("boiloff")
+    if not names:
+        pytest.skip("no MHTB boil-off dataset in data/validation/ (owner supplies; see its README)")
+    for name in names:
+        ds = V.load_dataset(name)
+        Q = ds.heat_input_W(ds.geometry.surface_area)
+        h_fg = props.h_fg(ds.fluid, float(ds.meta.get("P0_Pa", 101325.0)))
+        mdot_model = L3.boiloff_rate_vented(Q, h_fg)
+        meas = ds.measured_boiloff_kg_s
+        assert abs(mdot_model - meas) / meas < 0.10, (
+            f"{name}: model {mdot_model:.3e} vs measured {meas:.3e} kg/s "
+            f"({(mdot_model - meas) / meas * 100:+.1f}%)")
 
 
 def test_run_steady_matches_trade():

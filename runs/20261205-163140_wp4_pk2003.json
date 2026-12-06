@@ -1,0 +1,54 @@
+{
+  "meta": {
+    "timestamp": "2026-12-05T16:31:40",
+    "command": "python scripts/pk2003.py --save wp4_pk2003",
+    "git_commit": "6f8666e06a6014f2bf70ee1701214c52bf0c36dc",
+    "git_dirty": true,
+    "register": "data\\parameters.yaml",
+    "register_sha256": "f7469112f99c22bf793f36f980593cf577f378bd58b31c18ba58992d59e74571",
+    "coolprop_version": "8.0.0",
+    "python": "3.13.6",
+    "tool": "pk2003.py",
+    "pk2003": {
+      "T_env": 243.0,
+      "T_reject": 273.0,
+      "controller_factor": 1.4,
+      "mli_degradation": 1.8
+    }
+  },
+  "results": [
+    {
+      "fluid": "Hydrogen",
+      "our_vented_t_star_days": 75.3232357099779,
+      "pk_reference_days": 60.0,
+      "ratio": 1.255387261832965,
+      "Q_leak_passive_W": 13.803361680754861,
+      "T_cold": 20.36890353912107,
+      "T_hot": 243.0,
+      "T_reject": 273.0,
+      "k_eff": 5.4000000000000005e-05
+    },
+    {
+      "fluid": "Oxygen",
+      "our_vented_t_star_days": 2.01422844305977,
+      "pk_reference_days": 7.0,
+      "ratio": 0.28774692043711,
+      "Q_leak_passive_W": 44.3163151867942,
+      "T_cold": 90.18780788045206,
+      "T_hot": 243.0,
+      "T_reject": 273.0,
+      "k_eff": 5.4000000000000005e-05
+    },
+    {
+      "fluid": "Methane",
+      "our_vented_t_star_days": 3.173771005899143,
+      "pk_reference_days": 14.0,
+      "ratio": 0.22669792899279592,
+      "Q_leak_passive_W": 38.087180321594246,
+      "T_cold": 111.66720547357963,
+      "T_hot": 243.0,
+      "T_reject": 273.0,
+      "k_eff": 5.4000000000000005e-05
+    }
+  ]
+}

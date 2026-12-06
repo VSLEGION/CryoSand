@@ -98,23 +98,27 @@ def lift_partial(Q_leak: float, E_store: float, t_mission: float) -> float:
 def mass_at_lift(m_insulation: float, Q_leak: float, x_lift: float, E_store: float,
                  t_mission: float, h_fg: float, T_cold: float, T_reject: float,
                  eta_carnot: float, s_pow: float, s_rad: float, q_rad: float,
-                 controller_factor: float = 0.0) -> MassBreakdown:
+                 controller_factor: float = 0.0, cooler_floor: float = 0.0,
+                 eta_points: tuple = ()) -> MassBreakdown:
     """Mass breakdown [kg] of a closed tank at cryocooler lift x in [0, Q_leak]
-    (PHASE2.md D2). Cooler mass is the Strobridge correlation, scaled by
-    (1 + controller_factor) for the controller allowance (WP5); power and
-    radiator scale with the lift; the boil-off left after the lift is charged
-    against the stored energy,
+    (PHASE2.md D2). Cooler mass is the Strobridge correlation (floored at
+    cooler_floor, WP3), scaled by (1 + controller_factor) for the controller
+    allowance (WP5); the Carnot fraction may vary with the lift (eta_points, WP3);
+    power and radiator scale with the lift; the boil-off left after the lift is
+    charged against the stored energy,
 
         m_lost = max((Q_leak - x)*t - E_store, 0) / h_fg .
 
-    Pure: fluid properties arrive as arguments. Used to brute-force the
+    Pure: fluid properties arrive as arguments. Defaults (cooler_floor = 0,
+    eta_points = ()) reproduce the Report 2 baseline. Used to brute-force the
     closed-tank optimum over x, and by design_mass / partial_breakdown."""
-    phi = L4.specific_power(T_cold, T_reject, eta_carnot) if x_lift > 0.0 else 0.0
+    phi = (L4.specific_power(T_cold, T_reject, L4.carnot_fraction(x_lift, eta_carnot, eta_points))
+           if x_lift > 0.0 else 0.0)
     W_in = x_lift * phi
     A_rad = (x_lift + W_in) / q_rad
     m_lost = max((Q_leak - x_lift) * t_mission - E_store, 0.0) / h_fg
     return MassBreakdown(m_insulation=m_insulation,
-                         m_cooler=(L4.cooler_mass_strobridge(x_lift, T_cold, T_reject)
+                         m_cooler=(L4.cooler_mass(x_lift, T_cold, T_reject, cooler_floor)
                                    * (1.0 + controller_factor)),
                          m_power=s_pow * W_in, m_radiator=s_rad * A_rad, m_lost=m_lost)
 

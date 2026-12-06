@@ -175,6 +175,82 @@ def specific_power_fig(d: dict) -> go.Figure:
                    "Cold-end temperature T_c [K]", "W_in / Q_lift [W/W]")
 
 
+def crossover_heatmap_fig(sl: dict, title: str, vmax: float | None = None) -> go.Figure:
+    """Crossover map for one (propellant, closure): colour by the first band edge,
+    each cell annotated first–last (bands as bands), flagged cells left blank."""
+    radii, envs, first, last, status = (sl["radii"], sl["envs"], sl["first"],
+                                        sl["last"], sl["status"])
+    text = []
+    for i in range(len(radii)):
+        row = []
+        for j in range(len(envs)):
+            st = status[i][j]
+            if st in ("liquid_full", "radiator_cannot_reject"):
+                row.append(st.replace("_", " "))
+            elif st == "active_from_start":
+                row.append("from 0")
+            elif st in ("passive_throughout", "closed_never_pays"):
+                row.append("passive")
+            else:
+                a, z = first[i][j], last[i][j]
+                row.append("" if a != a else
+                           (f"{a:.0f} d" if (z != z or abs(a - z) < 0.05) else f"{a:.0f}–{z:.0f} d"))
+        text.append(row)
+    fig = go.Figure(go.Heatmap(
+        z=first, x=envs, y=[f"{r:g}" for r in radii],
+        colorscale="Viridis", zmin=0, zmax=vmax, hoverongaps=False,
+        text=text, texttemplate="%{text}", textfont=dict(size=10),
+        customdata=sl.get("custom"),
+        hovertemplate=("r=%{y} m, %{x}<br>status=%{customdata[0]}<br>"
+                       "band %{customdata[1]}–%{customdata[2]} d<br>"
+                       "n passive %{customdata[3]}, active %{customdata[4]} "
+                       "(%{customdata[5]})<extra></extra>") if sl.get("custom") else None,
+        colorbar=dict(title="first t* [d]")))
+    return _layout(fig, title, "environment", "radius [m]")
+
+
+def crossover_diff_fig(diff, radii, envs, title: str) -> go.Figure:
+    """Difference map (homogeneous minus surface first edge, days): where the
+    well-mixed assumption changes the answer."""
+    text = [[("" if v != v else f"{v:+.0f}") for v in row] for row in diff]
+    fig = go.Figure(go.Heatmap(z=diff, x=envs, y=[f"{r:g}" for r in radii],
+                               colorscale="RdBu", zmid=0, hoverongaps=False,
+                               text=text, texttemplate="%{text}", textfont=dict(size=10),
+                               colorbar=dict(title="hom − surf [d]")))
+    return _layout(fig, title, "environment", "radius [m]")
+
+
+def bracket_fig(d: dict) -> go.Figure:
+    """A pressure dataset over its slow (homogeneous) and fast (thinnest two-zone)
+    bounds (PHASE3.md WP5)."""
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=d["tg_days"], y=d["slow_bar"], mode="lines",
+                             name="homogeneous (slow)",
+                             line=dict(color=DESIGN_COLORS["passive"], width=2)))
+    if d["fast_bar"] is not None:
+        fig.add_trace(go.Scatter(x=d["tg_days"], y=d["fast_bar"], mode="lines",
+                                 name=f"two-zone f={d['f_min']:.0e} (fast)",
+                                 line=dict(color=DESIGN_COLORS["ZBO"], width=2)))
+    fig.add_trace(go.Scatter(x=d["data_days"], y=d["data_bar"], mode="markers",
+                             name="data", marker=dict(color=INK, size=6)))
+    return _layout(fig, f"{d['name']}: {d['fluid']} self-pressurisation vs bounds",
+                   "time [days]", "pressure [bar]")
+
+
+def mhtb_flux_fig(g: dict) -> go.Figure:
+    """Measured MLI boundary flux vs the constant-k_eff prediction (PHASE3.md WP5)."""
+    temps = [p["T_warm_K"] for p in g["points"]]
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=temps, y=[p["flux_measured"] for p in g["points"]],
+                             mode="markers+lines", name="measured",
+                             marker=dict(color=INK, size=9)))
+    fig.add_trace(go.Scatter(x=temps, y=[p["flux_const_keff"] for p in g["points"]],
+                             mode="lines", name="constant k_eff",
+                             line=dict(color=DESIGN_COLORS["passive"], dash="dash")))
+    return _layout(fig, f"MLI boundary flux — {g.get('name', '')}",
+                   "warm-boundary temperature [K]", "flux [W/m^2]")
+
+
 def radiator_temp_fig(d: dict, sys: str) -> go.Figure:
     """Active-hardware mass vs radiator temperature, with the interior optimum."""
     fig = go.Figure()

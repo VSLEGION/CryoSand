@@ -42,10 +42,13 @@ c4.metric("Lighter now", r["winner"])
 c4.metric("Radiator area", f"{U.area(r['A_rad_zbo'], sys_u):.1f} {U.area_unit(sys_u)}")
 
 st.subheader(f"Crossover t* [days] - {r['definition']} definition")
+st.caption("Shown as a band: closed-tank insulation comes in whole sub-blankets, so the "
+           "lighter design can switch over a range of durations (first–last edge).")
 if r["closures"]:
     for col, (name, d) in zip(st.columns(len(r["closures"])), r["closures"].items()):
-        col.metric(name, "LIQUID-FULL" if d["liquid_full"] else f"{d['t_star_days']:.1f} d",
-                   help=None if d["liquid_full"] else f"hold {d['t_hold_days']:.1f} d")
+        col.metric(name, compute.band_label(d["band"]),
+                   help=None if d["liquid_full"] else
+                   f"single crossover {d['t_star_days']:.1f} d; hold {d['t_hold_days']:.1f} d")
 else:
     st.caption("Select at least one closure in the sidebar.")
 

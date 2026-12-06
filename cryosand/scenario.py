@@ -9,6 +9,7 @@ cryosand.core.properties, like model.py and trade.py.
 """
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -40,10 +41,16 @@ class Params:
     eta_carnot: dict          # fluid -> fraction of Carnot
     T_reject: float           # K
     controller_factor: float  # cooler controller mass / cooler mass (WP5)
+    cooler_floor: float       # kg, minimum cooler mass (WP3); 0 = Strobridge only
+    eta_points: tuple         # ((Q_W, eta), ...) capacity-dependent eta (WP3); () = constant
     s_pow: float              # kg/W
     s_rad: float              # kg/m^2
     eps_rad: float
     T_rad: float              # K
+    T_sink_rad: float         # K, radiator sink (WP3); deep space by default
+    rad_alpha: float          # radiator solar absorptance (WP3); 0 = no environmental load
+    rad_F_sun: float          # radiator projected-solar view factor (WP3)
+    rad_F_planet: float       # radiator-to-planet view factor (WP3)
     mli_layer_areal_density: float   # kg/m^2 per layer
     mli_blanket_layers: int
     mli_blanket_thickness: float     # m
@@ -69,6 +76,7 @@ class Params:
     length_over_radius: float
     unit_layers: int
     environments: dict        # key -> {label, distance_AU, altitude, planet}
+    pk2003: dict              # Plachta & Kittel (2003) benchmark preset (WP4); {} if absent
     source: str               # path of the register used
 
     @property
@@ -90,10 +98,16 @@ def load_params(path: str | Path | None = None) -> Params:
         eta_carnot={f: _v(v) for f, v in cc["eta_carnot"].items()},
         T_reject=_v(cc["T_reject"]),
         controller_factor=_v(cc["controller_factor"]),
+        cooler_floor=_v(cc["floor_mass"]),
+        eta_points=tuple((float(q), float(e)) for q, e in cc["eta_vs_Q"].get("points", []) or []),
         s_pow=_v(d["power_system"]["specific_mass"]),
         s_rad=_v(d["radiator"]["areal_density"]),
         eps_rad=_v(d["radiator"]["emissivity"]),
         T_rad=_v(d["radiator"]["T_radiator"]),
+        T_sink_rad=_v(d["radiator"]["T_sink"]),
+        rad_alpha=_v(d["radiator"]["alpha"]),
+        rad_F_sun=_v(d["radiator"]["view_factor_sun"]),
+        rad_F_planet=_v(d["radiator"]["view_factor_planet"]),
         mli_layer_areal_density=_v(mli["per_layer_areal_density"]),
         mli_blanket_layers=int(mli["blanket"]["layers"]),
         mli_blanket_thickness=_v(mli["blanket"]["thickness"]),
@@ -119,6 +133,7 @@ def load_params(path: str | Path | None = None) -> Params:
         length_over_radius=_v(b["length_over_radius"]),
         unit_layers=int(_v(b["design_unit_layers"])),
         environments=d["environments"],
+        pk2003=d.get("pk2003", {}),
         source=str(path),
     )
 
@@ -150,6 +165,21 @@ def tank(p: Params, radius: float | None = None, fill: float | None = None) -> T
                         fill_fraction=p.fill if fill is None else fill)
 
 
+def radiator_environment_flux(p: Params, key: str) -> float:
+    """Environmental flux [W/m^2] the radiator re-absorbs in environment `key`
+    (PHASE3.md WP3, D4), from the L0 functions using the radiator's alpha, eps and
+    view factors. Zero by default (alpha and view factors are 0 in the register):
+    the radiator sees deep space only, the Report 2 baseline."""
+    e = p.environments[key]
+    G_sun = L0.solar_flux(float(e["distance_AU"]), C.G_SUN_1AU)
+    if e.get("planet") == "earth":
+        albedo, G_ir = C.ALBEDO_EARTH, C.G_IR_EARTH
+    else:
+        albedo, G_ir = 0.0, 0.0
+    return L0.absorbed_flux(p.rad_alpha, p.eps_rad, G_sun, albedo, G_ir,
+                            F_planet=p.rad_F_planet, F_sun=p.rad_F_sun)
+
+
 def saturated(fluid: str, p: Params) -> dict:
     """Saturated properties at storage pressure, from CoolProp."""
     P = p.P_storage
@@ -159,7 +189,9 @@ def saturated(fluid: str, p: Params) -> dict:
 
 def trade_case(p: Params, fluid: str, T_s: float, radius: float | None = None,
                p_vent: float | None = None, wall_penalty: bool = False,
-               controller_factor: float | None = None) -> TradeCase:
+               controller_factor: float | None = None,
+               layers_per_step: int | None = None,
+               q_rad_env: float = 0.0) -> TradeCase:
     P_vent = p.P_vent if p_vent is None else p_vent
     cf = p.controller_factor if controller_factor is None else controller_factor
     g = tank(p, radius)
@@ -170,15 +202,46 @@ def trade_case(p: Params, fluid: str, T_s: float, radius: float | None = None,
     if wall_penalty:  # provisional register entries; off unless asked (PHASE2.md WP4)
         pen = L2.wall_pressure_penalty(P_vent, p.P_base, g.radius, g.length, p.sigma_allow,
                                        p.safety_factor, p.min_gauge, p.wall_density)
+    # Insulation design-unit granularity (PHASE3.md WP2). Default: the register's
+    # design_unit_layers (10). layers_per_step overrides it for a finer sweep; n_max
+    # is scaled so the maximum physical blanket is unchanged.
+    L = p.unit_layers if layers_per_step is None else int(layers_per_step)
+    t_blanket = p.mli_blanket_thickness * L / p.mli_blanket_layers
+    rho_A_blanket = L * p.mli_layer_areal_density
+    n_max = max(1, round(180 * p.unit_layers / L))
     return TradeCase(h_fg=s["h_fg"], T_cold=s["T_sat"], T_hot=T_s, A=A,
                      G_strut=L1.strut_conductance(p.G_strut, g.radius, p.strut_r_ref,
                                                   p.strut_exponent),
-                     t_blanket=p.unit_thickness, k_eff=p.k_eff, R_foam=R_foam,
-                     rho_A_blanket=p.unit_areal_density,
+                     t_blanket=t_blanket, k_eff=p.k_eff, R_foam=R_foam,
+                     rho_A_blanket=rho_A_blanket, n_max=n_max,
                      R_wall=L2.R_wall_plane(p.wall_thickness, p.k_wall, A),
                      eta_carnot=p.eta_carnot[fluid], T_reject=p.T_reject,
                      s_pow=p.s_pow, s_rad=p.s_rad,
-                     q_rad=L4.radiator_flux(p.eps_rad, p.T_rad, C.T_DEEP_SPACE),
+                     q_rad=L4.radiator_net_flux(p.eps_rad, p.T_rad, p.T_sink_rad, q_rad_env),
                      P_vent=P_vent, h_fg_vent=props.h_fg(fluid, P_vent), wall_penalty=pen,
-                     controller_factor=cf)
+                     controller_factor=cf, cooler_floor=p.cooler_floor,
+                     eta_points=p.eta_points)
+
+
+def pk2003_case(p: Params, fluid: str) -> TradeCase:
+    """TradeCase under the Plachta & Kittel (2003) benchmark assumptions
+    (PHASE3.md WP4), so our vented crossover can sit beside their reported hold
+    times. Changes from the register, all from the pk2003 block:
+
+      * a fixed MLI warm boundary T_env (243 K), used directly as T_hot in place
+        of an orbit-derived surface temperature;
+      * their reject temperature T_reject (273 K);
+      * their controller factor (1.4);
+      * their MLI flux degradation factor applied to k_eff, i.e. to the flux
+        (not to sourced Lockheed coefficients).
+
+    Everything else -- geometry, eta_carnot, specific masses, radiator
+    temperature -- stays at the register value. Raises KeyError if the register
+    has no pk2003 block."""
+    if not p.pk2003:
+        raise KeyError("register has no pk2003 block (PHASE3.md WP4 benchmark)")
+    pk = p.pk2003
+    c = trade_case(p, fluid, _v(pk["T_env"]), controller_factor=_v(pk["controller_factor"]))
+    return dataclasses.replace(c, k_eff=c.k_eff * _v(pk["mli_degradation"]),
+                               T_reject=_v(pk["T_reject"]))
 

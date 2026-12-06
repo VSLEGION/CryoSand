@@ -42,6 +42,7 @@ from cryosand import scenario as S  # noqa: E402
 from cryosand.core import constants as C  # noqa: E402
 from cryosand.core import properties as props  # noqa: E402
 from cryosand.core.types import Design, UllageClosure  # noqa: E402
+from cryosand.model import anchor_provider  # noqa: E402
 from cryosand import trade as T  # noqa: E402
 
 DAY = C.SECONDS_PER_DAY
@@ -100,13 +101,15 @@ def edges(t_grid: np.ndarray, d: np.ndarray, f, tol: float) -> dict:
 
 
 def band_case(p, rc, fluid: str, days: float, tol: float, n_grid: int, wall_penalty: bool,
-              controller_factor: float | None, storage_margin: float) -> list[dict]:
+              controller_factor: float | None, storage_margin: float,
+              layers_per_step: int | None = None) -> list[dict]:
     """All closed-tank band rows for one propellant."""
     base = rc.run(p, fluid, "leo", p.radius, p.fill, days, p.P_vent, None,
                   storage_margin=storage_margin, wall_penalty=wall_penalty,
-                  controller_factor=controller_factor)
+                  controller_factor=controller_factor, layers_per_step=layers_per_step)
     e = S.environment(p, "leo")
-    c = S.trade_case(p, fluid, e["T_s"], p.radius, p.P_vent, wall_penalty, controller_factor)
+    c = S.trade_case(p, fluid, e["T_s"], p.radius, p.P_vent, wall_penalty, controller_factor,
+                     layers_per_step, q_rad_env=S.radiator_environment_flux(p, "leo"))
     t_grid = np.geomspace(1.0 * DAY, 3000.0 * DAY, n_grid)
     rows = []
     for tag, closure in CLOSURES.items():
@@ -122,8 +125,12 @@ def band_case(p, rc, fluid: str, days: float, tol: float, n_grid: int, wall_pena
             row.update(note="liquid-full: no closed-tank band")
             rows.append(row)
             continue
-        d = np.array([margin(c, t, closure, E)[0] for t in t_grid])
-        f = lambda t, cl=closure, E=E: margin(c, t, cl, E)[0]  # noqa: E731
+        # SURFACE is priced per design at its own leak (PHASE3.md D1); HOMOGENEOUS
+        # keeps its single leak-independent E. row["E_store"] stays the headline float.
+        E_trade = (anchor_provider(fluid, S.tank(p, p.radius, p.fill), p.P_storage, p.P_vent,
+                                   storage_margin) if closure is UllageClosure.SURFACE else E)
+        d = np.array([margin(c, t, closure, E_trade)[0] for t in t_grid])
+        f = lambda t, cl=closure, E=E_trade: margin(c, t, cl, E)[0]  # noqa: E731
         for label, tl in (("tol0", 0.0), (f"tol{tol:g}kg", tol)):
             for k, v in edges(t_grid, d, f, tl).items():
                 row[f"{k}_{label}"] = v
@@ -133,16 +140,22 @@ def band_case(p, rc, fluid: str, days: float, tol: float, n_grid: int, wall_pena
 
 
 def curve(p, rc, fluid: str, days: float, tag: str, lo: float, hi: float, n: int,
-          wall_penalty: bool, controller_factor: float | None) -> list[dict]:
+          wall_penalty: bool, controller_factor: float | None,
+          layers_per_step: int | None = None) -> list[dict]:
     """Margin and best masses on a linear duration grid (data for the band figure)."""
     base = rc.run(p, fluid, "leo", p.radius, p.fill, days, p.P_vent, None,
-                  wall_penalty=wall_penalty, controller_factor=controller_factor)
+                  wall_penalty=wall_penalty, controller_factor=controller_factor,
+                  layers_per_step=layers_per_step)
     e = S.environment(p, "leo")
-    c = S.trade_case(p, fluid, e["T_s"], p.radius, p.P_vent, wall_penalty, controller_factor)
+    c = S.trade_case(p, fluid, e["T_s"], p.radius, p.P_vent, wall_penalty, controller_factor,
+                     layers_per_step, q_rad_env=S.radiator_environment_flux(p, "leo"))
     E = base[f"E_store_{tag}"]
+    closure = CLOSURES[tag]
+    E_trade = (anchor_provider(fluid, S.tank(p, p.radius, p.fill), p.P_storage, p.P_vent, 0.0)
+               if closure is UllageClosure.SURFACE and math.isfinite(E) else E)
     out = []
     for td in np.linspace(lo, hi, n):
-        dm, pas, act = margin(c, td * DAY, CLOSURES[tag], E)
+        dm, pas, act = margin(c, td * DAY, closure, E_trade)
         out.append(dict(days=float(td), margin_kg=dm, best_passive_kg=pas, best_cooled_kg=act))
     return out
 
@@ -185,6 +198,9 @@ def main(argv=None) -> None:
                     help="cooler controller mass / cooler mass (P&K use 1.4)")
     ap.add_argument("--storage-margin", type=float, default=0.0,
                     help="usable-energy haircut for closed tanks, in [0, 1) (default 0)")
+    ap.add_argument("--layers-per-step", type=int, default=None,
+                    help="MLI layers per insulation design-unit (default 10; 1 = single-layer "
+                         "steps, PHASE3.md WP2)")
     ap.add_argument("--curve", choices=list(CLOSURES),
                     help="also write margin vs duration for this closure (first --fluid only)")
     ap.add_argument("--curve-range", default="60:260:201",
@@ -209,7 +225,7 @@ def main(argv=None) -> None:
     for fl in fluids:
         days = a.days if a.days is not None else DEFAULT_DAYS[fl]
         rows += band_case(p, rc, fl, days, a.tol, a.grid, a.wall_penalty,
-                          a.controller_factor, a.storage_margin)
+                          a.controller_factor, a.storage_margin, a.layers_per_step)
     show(rows, a.tol)
 
     curve_rows = []
@@ -218,7 +234,7 @@ def main(argv=None) -> None:
         fl = fluids[0]
         days = a.days if a.days is not None else DEFAULT_DAYS[fl]
         curve_rows = curve(p, rc, fl, days, a.curve, float(lo), float(hi), int(n),
-                           a.wall_penalty, a.controller_factor)
+                           a.wall_penalty, a.controller_factor, a.layers_per_step)
         print(f"\nCurve: {len(curve_rows)} points, {fl} {a.curve}, {lo} to {hi} days")
 
     if a.save:

@@ -1,5 +1,7 @@
 # CryoSand — Phase 2 Plan
 
+> **Superseded by `PHASE3.md` (2026-12-05).** Phase 2 is complete; its unfinished packages are carried into Phase 3. This file is kept as history — do not work from it.
+
 **Period:** November–December 2026
 **Starting point:** branch `first-report-baseline` · `python -m pytest` → 57 passed, 1 skipped
 **Phase 2 goal:** answer both project questions with a fair comparison and sourced
