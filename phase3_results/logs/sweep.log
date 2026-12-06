@@ -1,0 +1,8 @@
+  100/108 cells  (104s)
+  108/108 cells  (113s)
+
+Done: 648 rows in 113s.
+Flagged cells (liquid-full / radiator): 108 of 648 rows.
+Status counts: {'single': 514, 'liquid_full': 108, 'band': 26}
+
+[exited with code 0]

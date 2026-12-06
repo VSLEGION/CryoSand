@@ -4,12 +4,7 @@
     "git_dirty": true,
     "draft": true,
     "problems": [
-      "git tree is dirty: commit before writing report outputs (PHASE3.md Gate C needs git_dirty = false)",
-      "mli.blanket.k_eff drives t* but is provisional without a range (source it, or add range: [lo, hi] for the sensitivity band)",
-      "mli.blanket.thickness drives t* but is provisional without a range (source it, or add range: [lo, hi] for the sensitivity band)",
-      "radiator.T_radiator drives t* but is provisional without a range (source it, or add range: [lo, hi] for the sensitivity band)",
-      "radiator.emissivity drives t* but is provisional without a range (source it, or add range: [lo, hi] for the sensitivity band)",
-      "struts.conductance drives t* but is provisional without a range (source it, or add range: [lo, hi] for the sensitivity band)"
+      "git tree is dirty: commit before writing report outputs (PHASE3.md Gate C needs git_dirty = false)"
     ]
   },
   "environments": {

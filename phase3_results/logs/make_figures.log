@@ -1,0 +1,6 @@
+D:\Physics_Based_Computation\CryoSand\scripts\make_figures.py:152: UserWarning: This figure includes Axes that are not compatible with tight_layout, so results might be incorrect.
+  fig.tight_layout()
+Gate C NOT satisfied; writing DRAFT (watermarked) outputs:
+  - git tree is dirty: commit before writing report outputs (PHASE3.md Gate C needs git_dirty = false)
+schematics written to D:\Physics_Based_Computation\CryoSand\report3\figures
+Wrote report3/: 90 macros, results.json, figures/, gen_*.tex  [DRAFT]

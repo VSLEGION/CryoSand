@@ -1,0 +1,23 @@
+============================= test session starts =============================
+platform win32 -- Python 3.13.6, pytest-9.0.2, pluggy-1.6.0
+rootdir: D:\Physics_Based_Computation\CryoSand
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.15.1
+collected 160 items
+
+tests\test_anchor.py ................                                    [ 10%]
+tests\test_app.py ..........                                             [ 16%]
+tests\test_band.py ...                                                   [ 18%]
+tests\test_benchmark.py ...                                              [ 20%]
+tests\test_coolprop.py .................................s....            [ 43%]
+tests\test_gate.py .......                                               [ 48%]
+tests\test_limits.py ................................................... [ 80%]
+..                                                                       [ 81%]
+tests\test_options.py .....                                              [ 84%]
+tests\test_register.py ......                                            [ 88%]
+tests\test_sweep.py ....                                                 [ 90%]
+tests\test_validation.py ....                                            [ 93%]
+tests\test_wall2d.py ...........                                         [100%]
+
+======================= 159 passed, 1 skipped in 35.58s =======================
