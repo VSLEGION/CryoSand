@@ -118,6 +118,17 @@ def m_surf_conduction(rho_l: float, alpha_l: float, A_interface: float, t: float
     return 0.5 * rho_l * A_interface * math.sqrt(math.pi * alpha_l * t)
 
 
+def conduction_layer_fraction(rho_l: float, alpha_l: float, A_interface: float,
+                              m_liquid: float, t: float) -> float:
+    """Surface-bound fraction f = m_surf/m_liquid of the stagnant conduction layer
+    grown for time t [s], capped at 1 (PHASE3.md D1). f = 1 means the layer has
+    reached the whole liquid: the two-zone bound then collapses onto the
+    homogeneous bound. Pure; fluid properties arrive as arguments."""
+    if m_liquid <= 0.0:
+        raise ValueError("m_liquid must be positive")
+    return min(m_surf_conduction(rho_l, alpha_l, A_interface, t) / m_liquid, 1.0)
+
+
 # ------------------------------------------------------------------ both ---
 def hold_time(E_store: float, Q_net: float) -> float:
     """Time to first vent [s] at constant Q_net > 0."""

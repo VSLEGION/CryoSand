@@ -9,19 +9,26 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
+from cryosand import bracket as B
 from cryosand import scenario as S
 from cryosand import trade as T
+from cryosand import validation as V
 from cryosand.core import constants as C
+from cryosand.core import properties as props
 from cryosand.core.types import Design, UllageClosure
+from cryosand.layers import l3_ullage as L3
 from cryosand.layers import l4_cooling as L4
 from cryosand.layers import l5_closure as L5
-from cryosand.model import (ClosedTankSpec, LiquidFullError, conduction_anchor_fraction,
-                            pressure_history, stored_energy)
+from cryosand.model import (ClosedTankSpec, LiquidFullError, anchor_provider,
+                            conduction_anchor_fraction, pressure_history, stored_energy)
 
 DAY = C.SECONDS_PER_DAY
+ROOT = Path(__file__).resolve().parents[3]
+BAND_GRID_N = 120          # log-spaced durations for the app's crossover band scan
 CLOSURE_BY_NAME = {"vented": UllageClosure.VENTED, "homogeneous": UllageClosure.HOMOGENEOUS,
                    "surface": UllageClosure.SURFACE}
 ACTIVE_BY_DEF = {"fair": (Design.PARTIAL, Design.ZBO), "report-1": (Design.ZBO,)}
@@ -104,6 +111,31 @@ def evaluate(case: AppCase) -> dict:
         except LiquidFullError:
             closures[name] = dict(E_store=math.nan, t_hold_days=math.nan,
                                   t_star_days=math.nan, liquid_full=True)
+
+    # crossover as a band, not one value (PHASE3.md D2 / WP7). The SURFACE anchor
+    # is priced per design through the provider (D1); HOMOGENEOUS/VENTED use the
+    # single float E already computed.
+    grid = np.geomspace(1.0 * DAY, 3000.0 * DAY, BAND_GRID_N)
+    surf_provider = None
+    if "surface" in case.closures and f_surf == f_surf and f_surf > 0.0:
+        try:
+            surf_provider = anchor_provider(case.fluid, g, p.P_storage, case.p_vent,
+                                            case.storage_margin)
+        except LiquidFullError:
+            surf_provider = None
+    for name in case.closures:
+        d = closures[name]
+        cl = CLOSURE_BY_NAME[name]
+        if d["liquid_full"]:
+            d["band"] = dict(status="liquid_full", first_days=None, last_days=None, switches=0)
+            continue
+        E_trade = surf_provider if (cl is UllageClosure.SURFACE and surf_provider is not None) \
+            else d["E_store"]
+        band = T.crossover_band(c, cl, active, E_trade, grid)
+        d["band"] = dict(status=band.status,
+                         first_days=None if band.first_s is None else band.first_s / DAY,
+                         last_days=None if band.last_s is None else band.last_s / DAY,
+                         switches=band.switches, optimizer_at_edge=band.optimizer_at_edge)
     out["closures"] = closures
 
     # mass vs mission duration (vented): passive optimum per duration, ZBO flat
@@ -189,6 +221,133 @@ def estore_vs_f(case: AppCase) -> dict:
             pass
     return dict(f=fs.tolist(), E_surf=E_surf, E_hom=E_hom,
                 f_anchor=f_anchor, E_anchor=E_anchor)
+
+
+def band_label(band: dict) -> str:
+    """Human-readable crossover band for a number card (PHASE3.md WP7): edges, not
+    one value. 'single 41.6 d', 'band 93.6–229.5 d', or the status word."""
+    st = band["status"]
+    if st == "liquid_full":
+        return "LIQUID-FULL"
+    if st == "active_from_start":
+        return "cooled from day 0"
+    if st in ("passive_throughout", "closed_never_pays"):
+        return "passive always"
+    a, z = band["first_days"], band["last_days"]
+    if a is None:
+        return st
+    if z is None or abs(a - z) < 0.05:
+        return f"single {a:.1f} d"
+    return f"band {a:.1f}–{z:.1f} d"
+
+
+# ----------------------------------------------------- crossover map (WP6/7) ---
+def load_latest_sweep(runs_dir: str | Path | None = None) -> dict | None:
+    """The most recent sweep saved by scripts/sweep.py, as {df, meta, path}, or
+    None if none has been saved. Lets the map page load the latest grid."""
+    import json
+
+    import pandas as pd
+    runs = Path(runs_dir) if runs_dir else ROOT / "runs"
+    if not runs.is_dir():
+        return None
+    latest = None
+    for jp in sorted(runs.glob("*.json")):
+        try:
+            meta = json.loads(jp.read_text()).get("meta", {})
+        except (ValueError, OSError):
+            continue
+        if meta.get("tool") == "sweep.py":
+            latest = jp
+    if latest is None:
+        return None
+    data = json.loads(latest.read_text())
+    return dict(df=pd.DataFrame(data["results"]), meta=data.get("meta", {}), path=str(latest))
+
+
+def map_slice(df, definition: str, pvent_bar: float, fill: float, propellant: str, closure: str):
+    """Rows for one (definition, P_vent, fill, propellant, closure), indexed as a
+    radius x environment grid of the band first/last edges and status."""
+    import numpy as np
+    sel = df[(df["definition"] == definition) & (np.isclose(df["p_vent_bar"], pvent_bar))
+             & (np.isclose(df["fill"], fill)) & (df["propellant"] == propellant)
+             & (df["closure"] == closure)]
+    radii = sorted(df["radius"].unique())
+    envs = list(dict.fromkeys(df["env"]))
+    first = np.full((len(radii), len(envs)), np.nan)
+    last = np.full((len(radii), len(envs)), np.nan)
+    status = [["" for _ in envs] for _ in radii]
+    custom = [[["", "n/a", "n/a", "n/a", "n/a", "n/a"] for _ in envs] for _ in radii]
+
+    def _num(x):
+        return x if (x is not None and np.isfinite(x)) else np.nan
+
+    for i, r in enumerate(radii):
+        for j, en in enumerate(envs):
+            cell = sel[(np.isclose(sel["radius"], r)) & (sel["env"] == en)]
+            if cell.empty:
+                continue
+            row = cell.iloc[0]
+            status[i][j] = row["status"]
+            fd, ld = _num(row.get("first_days")), _num(row.get("last_days"))
+            if fd == fd:
+                first[i, j] = fd
+            if ld == ld:
+                last[i, j] = ld
+            custom[i][j] = [row["status"],
+                            "n/a" if fd != fd else f"{fd:.0f}",
+                            "n/a" if ld != ld else f"{ld:.0f}",
+                            _cell_str(row.get("n_passive")), _cell_str(row.get("n_active")),
+                            str(row.get("active_design", "n/a"))]
+    return dict(radii=radii, envs=envs, first=first, last=last, status=status, custom=custom)
+
+
+def _cell_str(x) -> str:
+    try:
+        import numpy as np
+        return "n/a" if x is None or (isinstance(x, float) and not np.isfinite(x)) else f"{int(x)}"
+    except (TypeError, ValueError):
+        return "n/a"
+
+
+# ------------------------------------------------------ validation (WP5/7) ---
+def validation_datasets(kind: str | None = None) -> list[str]:
+    return V.list_datasets(kind)
+
+
+def bracket_curves(name: str, f_min: float = 1.0e-3, n_band: int = 5) -> dict:
+    """Dense slow/fast bounds and the data points for one pressure dataset, plus
+    the classification result, ready for a plotly bracket figure."""
+    ds = V.load_dataset(name)
+    t = np.array(ds.points["time_s"])
+    P = np.array(ds.points["P_Pa"])
+    P_max = float(P.max())
+    tg = np.linspace(float(t.min()), float(t.max()), 120)
+    fb = B.f_band(ds, f_min, n_band, P_max)
+    slow, two_zone, _ = B.bounds(ds, tg, fb, P_max)
+    fast = two_zone[fb[0]]
+    return dict(name=name, fluid=ds.fluid, citation=ds.citation, f_min=fb[0],
+                tg_days=(tg / DAY).tolist(), slow_bar=(slow / 1e5).tolist(),
+                fast_bar=None if fast is None else (fast / 1e5).tolist(),
+                data_days=(t / DAY).tolist(), data_bar=(P / 1e5).tolist(),
+                result=B.check_dataset(ds, f_min, n_band))
+
+
+def mhtb_flux_tables() -> list[dict]:
+    return [V.mli_flux_gap(V.load_dataset(n)) | {"name": n} for n in V.list_datasets("flux")]
+
+
+def mhtb_boiloff_rows() -> list[dict]:
+    rows = []
+    for name in V.list_datasets("boiloff"):
+        ds = V.load_dataset(name)
+        Q = ds.heat_input_W(ds.geometry.surface_area)
+        h_fg = props.h_fg(ds.fluid, float(ds.meta.get("P0_Pa", 101325.0)))
+        model = L3.boiloff_rate_vented(Q, h_fg)
+        meas = ds.measured_boiloff_kg_s
+        rows.append(dict(name=name, fluid=ds.fluid, Q_W=Q, model_kg_day=model * DAY,
+                         meas_kg_day=meas * DAY, err=(model - meas) / meas, citation=ds.citation))
+    return rows
 
 
 def sankey_flows(case: AppCase) -> dict:

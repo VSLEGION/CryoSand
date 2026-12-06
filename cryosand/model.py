@@ -12,8 +12,8 @@ import numpy as np
 from scipy.optimize import brentq
 
 from cryosand.core import properties as props
-from cryosand.core.types import (Cryocooler, Environment, InsulationStack, SaturatedState,
-                                 SystemMassParams, TankGeometry, UllageClosure)
+from cryosand.core.types import (Cryocooler, Design, Environment, InsulationStack,
+                                 SaturatedState, SystemMassParams, TankGeometry, UllageClosure)
 from cryosand.layers import l0_environment as L0
 from cryosand.layers import l1_insulation as L1
 from cryosand.layers import l2_wall as L2
@@ -81,36 +81,104 @@ def stored_energy(closure: UllageClosure, fluid: str, geom: TankGeometry, P0: fl
     return L3.stored_energy_homogeneous(m, u0, u_max)
 
 
-def conduction_anchor_fraction(fluid: str, geom: TankGeometry, P0: float, P_max: float,
-                               Q_net: float) -> float:
-    """Surface-bound layer fraction f = m_surf/m_liquid set by the conduction
-    anchor (PHASE2.md D3): grow the stagnant, stably stratified conduction layer
-    (L3.m_surf_conduction, Carslaw & Jaeger) until it has absorbed its own stored
-    energy, i.e. solve E_surface(f) = Q_net * t for the time t.
-
-    One physically motivated point on the m_surf sweep, computed per case from
-    this case's heat leak Q_net [W], interface area and fluid properties -- never
-    a hard-coded fraction. Mirrors the solve in scripts/make_figures.py.
-
-    Raises LiquidFullError (via the homogeneous bracket) or ValueError (brentq)
-    when the anchor is undefined, e.g. a tank that goes liquid-full before P_max.
-    """
-    V = geom.volume
+def _liquid_diffusion(fluid: str, geom: TankGeometry, P0: float):
+    """(rho_l, alpha_l, A_interface, m_liquid) for the conduction-layer model:
+    saturated-liquid density, thermal diffusivity, flat interface area and the
+    liquid mass at the given fill. Pure CoolProp reads; no physics decisions."""
     rho_l = props.rho_l_sat(fluid, P0)
-    m_liquid = rho_l * geom.fill_fraction * V
     cp = props.cp_l_sat(fluid, props.T_sat(fluid, P0))
     k = props.k_l_sat(fluid, P0)
     alpha = k / (rho_l * cp)                     # liquid thermal diffusivity [m^2/s]
     A_int = math.pi * geom.radius**2             # flat interface area [m^2]
+    m_liquid = rho_l * geom.fill_fraction * geom.volume
+    return rho_l, alpha, A_int, m_liquid
+
+
+def conduction_layer_fraction_at_time(fluid: str, geom: TankGeometry, P0: float,
+                                      t: float) -> float:
+    """Surface-bound fraction f = m_surf/m_liquid of the stagnant conduction layer
+    after it has grown for time t [s], capped at 1 (PHASE3.md D1). Used for the
+    PARTIAL design, whose layer grows for the whole mission duration. f depends
+    only on t and the fluid/geometry -- not on the heat leak (Carslaw & Jaeger:
+    the effective mass is q-independent, L3.m_surf_conduction)."""
+    rho_l, alpha, A_int, m_liquid = _liquid_diffusion(fluid, geom, P0)
+    return L3.conduction_layer_fraction(rho_l, alpha, A_int, m_liquid, t)
+
+
+def conduction_anchor_fraction(fluid: str, geom: TankGeometry, P0: float, P_max: float,
+                               Q_net: float) -> float:
+    """Surface-bound layer fraction f = m_surf/m_liquid set by the conduction
+    anchor for a PASSIVE design at leak Q_net (PHASE2.md D3, PHASE3.md D1): grow
+    the stagnant, stably stratified conduction layer (L3.m_surf_conduction,
+    Carslaw & Jaeger) until it has absorbed its own stored energy, i.e. solve
+    E_surface(f(t)) = Q_net * t for the time t. That t is the design's hold time,
+    so the layer is self-consistent with the hold it produces.
+
+    One physically motivated point on the m_surf sweep, solved per design from its
+    OWN heat leak Q_net [W] (PHASE3.md D1 -- a larger leak reaches P_max sooner
+    with a thinner layer, giving a smaller f). Never a hard-coded fraction.
+
+    Raises LiquidFullError (via the homogeneous bracket) or ValueError (brentq)
+    when the anchor is undefined, e.g. a tank that goes liquid-full before P_max.
+    """
+    rho_l, alpha, A_int, m_liquid = _liquid_diffusion(fluid, geom, P0)
     E_hom = stored_energy(UllageClosure.HOMOGENEOUS, fluid, geom, P0, ClosedTankSpec(P_max))
 
     def residual(t: float) -> float:
-        f = min(L3.m_surf_conduction(rho_l, alpha, A_int, t) / m_liquid, 1.0)
+        f = L3.conduction_layer_fraction(rho_l, alpha, A_int, m_liquid, t)
         E_surf = stored_energy(UllageClosure.SURFACE, fluid, geom, P0, ClosedTankSpec(P_max, f))
         return E_surf - Q_net * t
 
     t_cond = brentq(residual, 1.0, 10.0 * E_hom / Q_net, xtol=1.0)
-    return min(L3.m_surf_conduction(rho_l, alpha, A_int, t_cond) / m_liquid, 1.0)
+    return L3.conduction_layer_fraction(rho_l, alpha, A_int, m_liquid, t_cond)
+
+
+def anchor_provider(fluid: str, geom: TankGeometry, P0: float, P_max: float,
+                    storage_margin: float = 0.0):
+    """Build the per-design E_store oracle for the SURFACE anchor closure
+    (PHASE3.md D1). Returns estore(Q_leak, t, design) -> usable energy [J]:
+
+      * PASSIVE: the conduction anchor solved at that design's OWN leak Q_leak;
+        f and E_store shrink as the leak grows. Cached per leak.
+      * PARTIAL: the layer grown for the mission duration t; f (hence E_store)
+        depends on t, not on the leak. The trade sizes the just-enough lift from
+        this E_store (L5.lift_partial).
+      * ZBO: E_store is unused (full lift, no stored-energy credit); the
+        homogeneous value is returned without a per-leak solve.
+
+    Pass this callable to trade.py in place of the float E_store. A storage
+    margin in [0, 1) is applied to every returned value (L5.usable_energy)."""
+    E_hom = L5.usable_energy(
+        stored_energy(UllageClosure.HOMOGENEOUS, fluid, geom, P0, ClosedTankSpec(P_max)),
+        storage_margin)
+    passive_cache: dict[float, float] = {}        # keyed by leak (passive anchor)
+    partial_cache: dict[float, float] = {}        # keyed by duration (grown for the mission)
+
+    def _surface_E(f: float) -> float:
+        return L5.usable_energy(
+            stored_energy(UllageClosure.SURFACE, fluid, geom, P0, ClosedTankSpec(P_max, f)),
+            storage_margin)
+
+    def passive_E(Q: float) -> float:
+        if Q not in passive_cache:
+            passive_cache[Q] = _surface_E(conduction_anchor_fraction(fluid, geom, P0, P_max, Q))
+        return passive_cache[Q]
+
+    def partial_E(t: float) -> float:
+        # f (hence E) depends only on the mission duration, not the leak, so the
+        # trade's per-n sweep at a fixed t reuses one value.
+        if t not in partial_cache:
+            partial_cache[t] = _surface_E(conduction_layer_fraction_at_time(fluid, geom, P0, t))
+        return partial_cache[t]
+
+    def estore(Q_leak: float, t: float, design: Design) -> float:
+        if design is Design.PASSIVE:
+            return passive_E(Q_leak)
+        if design is Design.PARTIAL:
+            return partial_E(t)
+        return E_hom                              # ZBO: credit unused
+
+    return estore
 
 
 def pressure_history(closure: UllageClosure, fluid: str, geom: TankGeometry, P0: float,

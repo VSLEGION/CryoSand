@@ -8,18 +8,31 @@ cryocooler:
     status: sourced
   eta_carnot:
     Hydrogen: {value: 0.075, range: [0.05, 0.10], status: provisional, note: "PROJECT.md s.4 table"}
-    Methane:  {value: 0.20,  range: [0.15, 0.25], status: provisional}
-    Oxygen:   {value: 0.20,  range: [0.15, 0.25], status: provisional}
-  T_reject: {value: 300.0, status: provisional, note: "held fixed; interior optimum exists"}
+    Methane:  {value: 0.20,  range: [0.15, 0.25], status: provisional, note: "PROJECT.md s.4 table"}
+    Oxygen:   {value: 0.20,  range: [0.15, 0.25], status: provisional, note: "PROJECT.md s.4 table"}
+  T_reject: {value: 300.0, unit: K, range: [250.0, 350.0], status: provisional, note: "SOURCE NEEDED: held fixed, interior optimum exists; range is for the WP4 sensitivity sweep only"}
   controller_factor: {value: 0.0, range: [0.0, 1.4], status: provisional, note: "SOURCE NEEDED: controller mass / cooler mass; Plachta & Kittel 2003 App A.5 use 1.4"}
+  floor_mass: {value: 0.0, unit: kg, range: [0.0, 20.0], status: provisional, note: "SOURCE NEEDED: minimum cryocooler mass (WP3, D4); 0 = Strobridge only (Report 2 baseline)"}
+  # Capacity-dependent Carnot fraction (WP3, D4). points: [[Q_W, eta], ...] ascending
+  # in Q; empty = constant eta_carnot (Report 2 baseline). OWNER SUPPLIES from the
+  # Strobridge/Radebaugh surveys before this option is used.
+  eta_vs_Q: {status: provisional, note: "SOURCE NEEDED: Carnot fraction vs lift; empty = constant", points: []}
 
 power_system:
-  specific_mass: {value: 0.025, unit: kg/W, status: provisional, note: "~40 W/kg array+PMAD; source needed"}
+  specific_mass: {value: 0.025, unit: kg/W, range: [0.010, 0.050], status: provisional, note: "SOURCE NEEDED: ~40 W/kg array+PMAD; range (20-100 W/kg) is for the WP4 sensitivity sweep"}
 
 radiator:
-  areal_density: {value: 5.0, unit: kg/m^2, status: provisional, note: "source needed"}
+  areal_density: {value: 5.0, unit: kg/m^2, range: [3.0, 12.0], status: provisional, note: "SOURCE NEEDED: range is for the WP4 sensitivity sweep"}
   emissivity: {value: 0.9, status: provisional}
   T_radiator: {value: 300.0, unit: K, status: provisional}
+  # Radiator sink and environmental load (WP3, D4). The defaults below reproduce the
+  # Report 2 baseline (413.4 W/m^2 net, radiator sees deep space only). Turning on the
+  # environmental load means sourcing alpha and the view factors; q_env is then
+  # computed from the L0 functions and subtracted from the gross radiator flux.
+  T_sink: {value: 4.0, unit: K, status: provisional, note: "deep-space sink temperature (matches constants.T_DEEP_SPACE)"}
+  alpha: {value: 0.0, status: provisional, note: "SOURCE NEEDED: radiator solar absorptance; 0 = no environmental load"}
+  view_factor_sun: {value: 0.0, status: provisional, note: "SOURCE NEEDED: radiator projected-solar fraction; 0 = faces away from sun"}
+  view_factor_planet: {value: 0.0, status: provisional, note: "SOURCE NEEDED: radiator-to-planet view factor; 0 = none"}
 
 mli:
   per_layer_areal_density: {value: 0.02, unit: kg/m^2, source: "Plachta & Kittel (2003)", status: sourced}
@@ -53,6 +66,23 @@ tank_structure:
   safety_factor: {value: 2.0, range: [1.5, 2.5], status: provisional, note: "SOURCE NEEDED: burst safety factor"}
   min_gauge: {value: 0.002, unit: m, range: [0.001, 0.003], status: provisional, note: "SOURCE NEEDED: minimum manufacturable wall"}
   P_base: {value: 200000.0, unit: Pa, range: [101325.0, 300000.0], status: provisional, note: "SOURCE NEEDED: pressure the tank is built for anyway (owner chooses, PHASE2.md s.8)"}
+
+# Plachta & Kittel (2003) benchmark preset (WP4). Reproduces their assumptions
+# so our vented crossover can be set beside their reported hold times, to explain
+# the 4-5x LO2/LCH4 gap Report 2 left open. A fixed MLI warm boundary (not an
+# orbit), their reject temperature and controller factor, and their MLI flux
+# degradation applied to k_eff (not to sourced Lockheed coefficients). Every
+# figure here must be checked against the paper before it is published.
+pk2003:
+  T_env: {value: 243.0, unit: K, status: provisional, source: "Plachta & Kittel (2003), NASA/TM (NTRS 20030067928)", note: "SOURCE NEEDED: confirm MLI warm-boundary temperature against the paper"}
+  T_reject: {value: 273.0, unit: K, status: provisional, source: "Plachta & Kittel (2003)", note: "SOURCE NEEDED: confirm reject temperature"}
+  controller_factor: {value: 1.4, status: provisional, source: "Plachta & Kittel (2003) App. A.5", note: "SOURCE NEEDED: confirm controller mass / cooler mass"}
+  mli_degradation: {value: 1.8, status: provisional, source: "Plachta & Kittel (2003)", note: "SOURCE NEEDED: MLI flux degradation factor; applied to k_eff, i.e. to the flux"}
+  # Their reported vented hold times, days, for the side-by-side only (never an
+  # input to the model). Approximate values the owner must verify against the
+  # paper's figures/tables before Report 3 cites them.
+  reference_days: {Hydrogen: 60.0, Oxygen: 7.0, Methane: 14.0}
+  reference_note: "SOURCE NEEDED: approximate P&K vented hold times (~2 months LH2, ~1 week LO2, ~2 weeks LCH4); verify figure/table"
 
 # ---------------------------------------------------------------------------
 # Scenario definition. Read by cryosand/scenario.py, which feeds both

@@ -39,24 +39,83 @@ from cryosand.core.types import Design, UllageClosure  # noqa: E402
 from cryosand.layers import l4_cooling as L4  # noqa: E402
 from cryosand.layers import l5_closure as L5  # noqa: E402
 from cryosand.model import (ClosedTankSpec, LiquidFullError, stored_energy,  # noqa: E402
-                            conduction_anchor_fraction)
+                            conduction_anchor_fraction, conduction_layer_fraction_at_time,
+                            anchor_provider)
 from cryosand import trade as T  # noqa: E402
 
 DAY = C.SECONDS_PER_DAY
 ALIASES = {"lh2": "Hydrogen", "hydrogen": "Hydrogen", "lo2": "Oxygen", "oxygen": "Oxygen",
            "lox": "Oxygen", "lch4": "Methane", "methane": "Methane"}
 SWEEPABLE = ("radius", "fill", "days", "p_vent", "surf_fraction")
+BAND_GRID_N = 250     # log-spaced durations 1..3000 d for the crossover band scan
+
+
+# ------------------------------------------------------- crossover band ---
+def _single_crossover_days(c, closure, E_trade, active):
+    """t_crossover in days, or nan when it hits the search floor (a cooled design
+    already wins at t_lo) or never crosses -- so the old one-hour floor and the
+    inf sentinel never masquerade as a crossover (PHASE3.md WP2 D2)."""
+    t_lo = 3600.0
+    tc = T.t_crossover(c, closure, E_trade, active, t_lo=t_lo)
+    return math.nan if (tc <= t_lo * 1.0001 or not math.isfinite(tc)) else tc / DAY
+
+
+def _band_keys(tag, defn, band) -> dict:
+    """Flat output keys for one crossover band (PHASE3.md D2); SI durations as days."""
+    d = lambda x: None if x is None else x / DAY  # noqa: E731
+    out = {f"band_{tag}_{defn}_status": band.status,
+           f"band_{tag}_{defn}_first_days": d(band.first_s),
+           f"band_{tag}_{defn}_last_days": d(band.last_s),
+           f"band_{tag}_{defn}_switches": band.switches}
+    if defn == "fair":
+        out[f"band_{tag}_fair_first_tol_days"] = d(band.first_tol_s)
+        out[f"band_{tag}_fair_last_tol_days"] = d(band.last_tol_s)
+    return out
+
+
+def _closed_nan(tag) -> dict:
+    """Consistent nan/liquid-full keys for a closed closure that is liquid-full."""
+    out = {f"E_store_{tag}": math.nan, f"t_hold_{tag}_days": math.nan,
+           f"t_star_{tag}_days": math.nan, f"t_star_{tag}_fair_days": math.nan,
+           f"liquid_full_{tag}": True, f"optimizer_at_edge_{tag}": False}
+    for defn in ("report1", "fair"):
+        out[f"band_{tag}_{defn}_status"] = "liquid_full"
+        out[f"band_{tag}_{defn}_first_days"] = math.nan
+        out[f"band_{tag}_{defn}_last_days"] = math.nan
+        out[f"band_{tag}_{defn}_switches"] = 0
+    out["band_{}_fair_first_tol_days".format(tag)] = math.nan
+    out["band_{}_fair_last_tol_days".format(tag)] = math.nan
+    return out
+
+
+def _band_str(r, tag, defn) -> str:
+    """Human-readable band for show(): 'single 57.3 d', 'band 93.6-229.5 d (11 sw)',
+    or the status word (active_from_start / closed_never_pays / ...)."""
+    if r.get(f"liquid_full_{tag}"):
+        return "LIQUID-FULL"
+    st = r.get(f"band_{tag}_{defn}_status")
+    if st is None:
+        return "n/a"
+    a, z = r.get(f"band_{tag}_{defn}_first_days"), r.get(f"band_{tag}_{defn}_last_days")
+    if st == "single":
+        return f"single {a:.1f} d"
+    if st == "band":
+        return f"band {a:.1f}-{z:.1f} d ({r.get(f'band_{tag}_{defn}_switches', 0)} sw)"
+    return st
 
 
 # ------------------------------------------------------------------ core ---
 def run(p: S.Params, fluid: str, env: str, radius: float, fill: float, days: float,
         p_vent: float, surf_fraction: float, storage_margin: float = 0.0,
-        wall_penalty: bool = False, controller_factor: float | None = None) -> dict:
+        wall_penalty: bool = False, controller_factor: float | None = None,
+        layers_per_step: int | None = None) -> dict:
     """Evaluate one case. Returns a flat dict of SI results (plus *_days keys)."""
     e = S.environment(p, env)
     sat = S.saturated(fluid, p)
     g = S.tank(p, radius, fill)
-    c = S.trade_case(p, fluid, e["T_s"], radius, p_vent, wall_penalty, controller_factor)
+    c = S.trade_case(p, fluid, e["T_s"], radius, p_vent, wall_penalty, controller_factor,
+                     layers_per_step, q_rad_env=S.radiator_environment_flux(p, env))
+    lps = p.unit_layers if layers_per_step is None else int(layers_per_step)  # MLI per sub-blanket
     t = days * DAY
     out = dict(fluid=fluid, env=env, radius=radius, fill=fill, days=days, p_vent=p_vent,
                surf_fraction=surf_fraction, T_sat=sat["T_sat"], h_fg=sat["h_fg"],
@@ -66,7 +125,7 @@ def run(p: S.Params, fluid: str, env: str, radius: float, fill: float, days: flo
     # vented passive: best insulation for THIS duration
     m_pas, n_pas = T.best_passive(c, t, UllageClosure.VENTED, 0.0)
     Q_pas = T.Q_leak(c, n_pas)
-    out.update(n_passive=n_pas, layers_passive=n_pas * p.unit_layers, Q_leak_passive=Q_pas,
+    out.update(n_passive=n_pas, layers_passive=n_pas * lps, Q_leak_passive=Q_pas,
                mdot_boil=Q_pas / sat["h_fg"], m_passive=m_pas,
                **{f"passive_{k}": v for k, v in
                   T.passive_breakdown(c, n_pas, t, UllageClosure.VENTED, 0.0).items()})
@@ -75,23 +134,30 @@ def run(p: S.Params, fluid: str, env: str, radius: float, fill: float, days: flo
     m_zbo, n_zbo = T.best_zbo(c)
     Q_zbo = T.Q_leak(c, n_zbo)
     W = L4.work_input(Q_zbo, c.T_cold, c.T_reject, c.eta_carnot)
-    out.update(n_zbo=n_zbo, layers_zbo=n_zbo * p.unit_layers, Q_leak_zbo=Q_zbo, W_in_zbo=W,
+    out.update(n_zbo=n_zbo, layers_zbo=n_zbo * lps, Q_leak_zbo=Q_zbo, W_in_zbo=W,
                A_rad_zbo=L4.radiator_area(Q_zbo + W, p.eps_rad, p.T_rad, C.T_DEEP_SPACE),
                m_zbo=m_zbo, **{f"zbo_{k}": v for k, v in T.zbo_breakdown(c, n_zbo).items()})
     out["winner_vented"] = "passive" if m_pas < m_zbo else "ZBO"
     out["t_star_vented_days"] = T.t_crossover(c, UllageClosure.VENTED, 0.0, (Design.ZBO,)) / DAY
 
-    # surface-bound layer size: an explicit --surf-fraction, or the per-case
-    # conduction anchor (PHASE2.md D3) from this duration's passive leak.
+    # surface-bound layer size: an explicit --surf-fraction (a fixed fraction,
+    # leak-independent), or the per-design conduction anchor (PHASE3.md D1). The
+    # anchor fraction reported here is the one at this duration's passive-optimum
+    # leak (regression anchor, PHASE3 s.4); the trade resolves f per design.
     anchor_failed = False
+    surf_provider = None
     if surf_fraction is None:
         try:
             surf_fraction = conduction_anchor_fraction(fluid, g, p.P_storage, p_vent, Q_pas)
+            surf_provider = anchor_provider(fluid, g, p.P_storage, p_vent, storage_margin)
         except (LiquidFullError, ValueError):
             surf_fraction, anchor_failed = math.nan, True
         out["surf_fraction"] = surf_fraction
 
-    # closed tank, both bounds. Hold times use the passive-optimum leak.
+    # closed tank, both bounds. The headline hold time uses the passive-optimum
+    # leak; crossovers use the per-design provider (surface anchor) or the fixed
+    # scalar E (homogeneous, or an explicit surface fraction).
+    grid = np.geomspace(1.0 * DAY, 3000.0 * DAY, BAND_GRID_N)
     for tag, closure, f in (("hom", UllageClosure.HOMOGENEOUS, 1.0),
                             ("surf", UllageClosure.SURFACE, surf_fraction)):
         try:
@@ -100,15 +166,41 @@ def run(p: S.Params, fluid: str, env: str, radius: float, fill: float, days: flo
             E = stored_energy(closure, fluid, g, p.P_storage, ClosedTankSpec(p_vent, f))
             E = L5.usable_energy(E, storage_margin)
         except LiquidFullError:
-            out.update({f"E_store_{tag}": math.nan, f"t_hold_{tag}_days": math.nan,
-                        f"t_star_{tag}_days": math.nan, f"t_star_{tag}_fair_days": math.nan,
-                        f"liquid_full_{tag}": True})
+            out.update(_closed_nan(tag))
             continue
+        E_trade = (surf_provider if (closure is UllageClosure.SURFACE and surf_provider is not None)
+                   else E)
+        rep1 = T.crossover_band(c, closure, (Design.ZBO,), E_trade, grid)
+        fair = T.crossover_band(c, closure, (Design.PARTIAL, Design.ZBO), E_trade, grid)
         out.update({f"E_store_{tag}": E, f"t_hold_{tag}_days": E / Q_pas / DAY,
-                    f"t_star_{tag}_days": T.t_crossover(c, closure, E, (Design.ZBO,)) / DAY,
+                    f"liquid_full_{tag}": False,
+                    f"optimizer_at_edge_{tag}": rep1.optimizer_at_edge or fair.optimizer_at_edge,
+                    # backward-compatible single values, with no floor (D2)
+                    f"t_star_{tag}_days": _single_crossover_days(c, closure, E_trade, (Design.ZBO,)),
                     f"t_star_{tag}_fair_days":
-                        T.t_crossover(c, closure, E, (Design.PARTIAL, Design.ZBO)) / DAY,
-                    f"liquid_full_{tag}": False})
+                        _single_crossover_days(c, closure, E_trade, (Design.PARTIAL, Design.ZBO))})
+        out.update(_band_keys(tag, "report1", rep1))
+        out.update(_band_keys(tag, "fair", fair))
+
+    # per-design surface anchor at the mission duration (PHASE3.md WP1: report the
+    # f and E_store each priced design used). nan unless the anchor is in effect.
+    for d, label in ((Design.PASSIVE, "passive"), (Design.PARTIAL, "partial"), (Design.ZBO, "zbo")):
+        if surf_provider is None:
+            out.update({f"surf_{label}_n": math.nan, f"surf_{label}_f": math.nan,
+                        f"surf_{label}_E_store": math.nan, f"surf_{label}_lift": math.nan})
+            continue
+        m_d, n_d, x_d = T.best_design(c, t, UllageClosure.SURFACE, d, surf_provider)
+        Q_d = T.Q_leak(c, n_d)
+        if d is Design.PASSIVE:
+            f_d = conduction_anchor_fraction(fluid, g, p.P_storage, p_vent, Q_d)
+        elif d is Design.PARTIAL:
+            f_d = conduction_layer_fraction_at_time(fluid, g, p.P_storage, t)
+        else:
+            f_d = math.nan                    # ZBO: full lift, no stored-energy credit
+        out.update({f"surf_{label}_n": n_d, f"surf_{label}_f": f_d,
+                    f"surf_{label}_E_store": (math.nan if d is Design.ZBO
+                                              else surf_provider(Q_d, t, d)),
+                    f"surf_{label}_lift": x_d})
     return out
 
 
@@ -130,14 +222,21 @@ def show(r: dict) -> None:
     print(f"Boil-off (passive) {r['mdot_boil'] * DAY:.2f} kg/day   "
           f"ZBO cooler input {r['W_in_zbo']:.0f} W, radiator {r['A_rad_zbo']:.1f} m2")
     print(f"\nLighter at {r['days']:g} days (vented): {r['winner_vented']}")
-    print("\nCrossover t* [days]   vented {:.1f}   (surface m_surf/m_liq = {:g})".format(
+    print("\nCrossover [days]   vented {:.1f}   (surface anchor m_surf/m_liq = {:g})".format(
         r["t_star_vented_days"], r["surf_fraction"]))
-    print("  report-1 (vented + hold)   surface {}   homogeneous {}".format(
-        _d(r, "t_star_surf_days"), _d(r, "t_star_hom_days")))
-    print("  fair (max of vented, hold) surface {}   homogeneous {}".format(
-        _d(r, "t_star_surf_fair_days"), _d(r, "t_star_hom_fair_days")))
-    print("Hold time to vent [days]       surface {}   homogeneous {}".format(
+    print("  report-1 (passive vs ZBO)        surface: {}   homogeneous: {}".format(
+        _band_str(r, "surf", "report1"), _band_str(r, "hom", "report1")))
+    print("  fair (passive vs partial or ZBO) surface: {}   homogeneous: {}".format(
+        _band_str(r, "surf", "fair"), _band_str(r, "hom", "fair")))
+    print("Hold time to vent [days]           surface {}   homogeneous {}".format(
         _d(r, "t_hold_surf_days"), _d(r, "t_hold_hom_days")))
+    if not r.get("liquid_full_surf") and not math.isnan(r.get("surf_passive_n", math.nan)):
+        print("Surface anchor per design (at {:g} d; f = m_surf/m_liq):".format(r["days"]))
+        print("  passive  n={:>3g}   f={:.3f}   E_store {:.3e} J".format(
+            r["surf_passive_n"], r["surf_passive_f"], r["surf_passive_E_store"]))
+        print("  partial  n={:>3g}   f={:.3f}   E_store {:.3e} J   lift {:.3f} W".format(
+            r["surf_partial_n"], r["surf_partial_f"], r["surf_partial_E_store"], r["surf_partial_lift"]))
+        print("  ZBO      n={:>3g}   (full lift, no stored-energy credit)".format(r["surf_zbo_n"]))
 
 
 def _d(r, k):
@@ -200,7 +299,9 @@ def main(argv=None) -> None:
     ap.add_argument("--radius", type=float, help="tank radius [m] (default: register)")
     ap.add_argument("--fill", type=float, help="fill fraction 0-1 (default: register)")
     ap.add_argument("--days", type=float, default=30.0, help="mission duration [days] (default 30)")
-    ap.add_argument("--p-vent", type=float, help="vent pressure [Pa] (default: register)")
+    ap.add_argument("--p-vent", help="vent pressure [Pa], or 'base' for the register's P_base "
+                                     "(closed tank venting at P_base pays no wall penalty, D3) "
+                                     "(default: register P_vent)")
     ap.add_argument("--surf-fraction", type=float, default=None,
                     help="surface bound m_surf/m_liquid in (0, 1] "
                          "(default: per-case conduction anchor, PHASE2.md D3)")
@@ -210,6 +311,9 @@ def main(argv=None) -> None:
                     help="add the closed-tank wall pressure penalty (provisional register values)")
     ap.add_argument("--controller-factor", type=float, default=None,
                     help="cooler controller mass / cooler mass; overrides the register (P&K use 1.4)")
+    ap.add_argument("--layers-per-step", type=int, default=None,
+                    help="MLI layers per insulation design-unit (default: register's 10; "
+                         "use 1 for single-layer resolution, PHASE3.md WP2)")
     ap.add_argument("--sweep", help=f"PARAM=start:stop:n, PARAM in {SWEEPABLE}; "
                                     "log-spaced if prefixed log:, e.g. surf_fraction=log:1e-4:1:9")
     ap.add_argument("--save", metavar="NAME", help="save to runs/<timestamp>_NAME.json/.csv")
@@ -221,12 +325,19 @@ def main(argv=None) -> None:
     fluid = ALIASES.get(a.fluid.lower())
     if fluid is None:
         sys.exit(f"unknown fluid {a.fluid!r}; use LH2, LO2 or LCH4")
+    if a.p_vent is None:
+        p_vent = p.P_vent
+    elif str(a.p_vent).lower() == "base":
+        p_vent = p.P_base                        # vent at P_base: no wall penalty (D3)
+    else:
+        p_vent = float(a.p_vent)
     base = dict(fluid=fluid, env=a.env,
                 radius=p.radius if a.radius is None else a.radius,
                 fill=p.fill if a.fill is None else a.fill, days=a.days,
-                p_vent=p.P_vent if a.p_vent is None else a.p_vent,
+                p_vent=p_vent,
                 surf_fraction=a.surf_fraction, storage_margin=a.storage_margin,
-                wall_penalty=a.wall_penalty, controller_factor=a.controller_factor)
+                wall_penalty=a.wall_penalty, controller_factor=a.controller_factor,
+                layers_per_step=a.layers_per_step)
 
     if a.sweep:
         param, spec = a.sweep.split("=", 1)

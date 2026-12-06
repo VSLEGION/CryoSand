@@ -439,3 +439,232 @@ def test_mass_breakdowns_sum_to_totals():
         for cl, E in ((UllageClosure.VENTED, 0.0), (UllageClosure.HOMOGENEOUS, 1e8)):
             assert math.isclose(sum(passive_breakdown(c, n, 3e6, cl, E).values()),
                                 passive_mass(c, n, 3e6, cl, E), rel_tol=1e-12)
+
+
+# ------------------------------------------- crossover band status (D2) ---
+def _band_grid(lo_days, hi_days, n):
+    """Geometric duration grid [s], property-free (no numpy)."""
+    r = (hi_days / lo_days) ** (1.0 / (n - 1))
+    return [lo_days * 86400.0 * r ** i for i in range(n)]
+
+
+def test_band_single_analytic():
+    """One insulation option -> a single clean crossover at the closed-form vented
+    t* (PHASE3.md WP2). first_s == last_s, and no floor is returned."""
+    import dataclasses
+    from cryosand.trade import crossover_band, t_crossover, zbo_mass, Q_leak, BAND_SINGLE
+    from cryosand.core.types import Design
+    c = dataclasses.replace(_trade_case(), n_max=1)
+    b = crossover_band(c, UllageClosure.VENTED, (Design.ZBO,), 0.0, _band_grid(1, 20000, 2000))
+    assert b.status == BAND_SINGLE and b.switches == 1
+    assert b.first_s == b.last_s
+    t_cf = (zbo_mass(c, 1) - c.rho_A_blanket * c.A) * c.h_fg / Q_leak(c, 1)
+    assert math.isclose(b.first_s, t_cf, rel_tol=1e-3)
+    assert math.isclose(b.first_s, t_crossover(c, UllageClosure.VENTED, 0.0, (Design.ZBO,)),
+                        rel_tol=1e-3)
+
+
+def test_band_active_from_start():
+    """Ruinous boil-off (tiny h_fg): a cooler is lighter from the shortest duration
+    -> active_from_start, no floor edge."""
+    import dataclasses
+    from cryosand.trade import crossover_band, BAND_ACTIVE_FROM_START
+    from cryosand.core.types import Design
+    c = dataclasses.replace(_trade_case(), n_max=1, h_fg=1.0e3)
+    b = crossover_band(c, UllageClosure.VENTED, (Design.ZBO,), 0.0, _band_grid(1, 5000, 400))
+    assert b.status == BAND_ACTIVE_FROM_START
+    assert b.first_s is None and b.last_s is None
+
+
+def test_band_passive_throughout():
+    """A cooler that never pays (absurd power mass): vented passive wins at every
+    duration -> passive_throughout (the vented label)."""
+    import dataclasses
+    from cryosand.trade import crossover_band, BAND_PASSIVE_THROUGHOUT
+    from cryosand.core.types import Design
+    c = dataclasses.replace(_trade_case(), n_max=1, s_pow=1.0e6)
+    b = crossover_band(c, UllageClosure.VENTED, (Design.ZBO,), 0.0, _band_grid(1, 5000, 400))
+    assert b.status == BAND_PASSIVE_THROUGHOUT
+    assert b.first_s is None and b.max_active_lead_kg == 0.0
+
+
+def test_band_closed_never_pays():
+    """Closed tank with a cooler that never pays: no cooled design is ever lighter
+    -> closed_never_pays (the closed-closure label, distinct from vented)."""
+    import dataclasses
+    from cryosand.trade import crossover_band, BAND_CLOSED_NEVER_PAYS
+    from cryosand.core.types import Design
+    c = dataclasses.replace(_trade_case(), n_max=1, s_pow=1.0e6)
+    b = crossover_band(c, UllageClosure.HOMOGENEOUS, (Design.PARTIAL, Design.ZBO),
+                       1.0e8, _band_grid(1, 5000, 400))
+    assert b.status == BAND_CLOSED_NEVER_PAYS
+    assert b.first_s is None
+
+
+# ------------------------------------------------- WP3 model options (D4) ---
+def test_radiator_net_flux_default_is_gross():
+    """q_env_rad = 0 (default) recovers the gross radiator flux ~413.4 W/m^2."""
+    assert L4.radiator_net_flux(0.9, 300.0, 4.0, 0.0) == L4.radiator_flux(0.9, 300.0, 4.0)
+    assert math.isclose(L4.radiator_net_flux(0.9, 300.0, 4.0), 413.4, abs_tol=0.5)
+
+
+def test_radiator_net_flux_raises_when_overwhelmed():
+    """q_net <= 0 (environment as warm as the radiator) is a clear error, not a
+    negative area."""
+    import pytest
+    with pytest.raises(ValueError):
+        L4.radiator_net_flux(0.9, 300.0, 4.0, 1.0e4)
+
+
+def test_carnot_fraction_constant_without_table():
+    """No table -> the constant eta_carnot (Report 2 baseline)."""
+    assert L4.carnot_fraction(5.0, 0.075, ()) == 0.075
+    assert L4.carnot_fraction(1.0e9, 0.2) == 0.2
+
+
+def test_carnot_fraction_interpolates_and_clamps():
+    """A supplied table is log-Q interpolated and clamped at the ends."""
+    pts = ((1.0, 0.05), (10.0, 0.10), (100.0, 0.20))
+    assert L4.carnot_fraction(0.5, 0.0, pts) == 0.05          # clamp low
+    assert L4.carnot_fraction(1000.0, 0.0, pts) == 0.20       # clamp high
+    assert L4.carnot_fraction(10.0, 0.0, pts) == 0.10         # exact node
+    assert math.isclose(L4.carnot_fraction(math.sqrt(10.0), 0.0, pts), 0.075, rel_tol=1e-9)
+
+
+def test_cooler_mass_floor():
+    """The floor sets a minimum cooler mass but only when a cooler exists, and never
+    lowers the Strobridge mass."""
+    strob = L4.cooler_mass_strobridge(1.0, 100.0, 300.0)
+    assert L4.cooler_mass(1.0, 100.0, 300.0, 0.0) == strob        # default: Strobridge
+    assert L4.cooler_mass(1.0, 100.0, 300.0, 1.0e3) == 1.0e3      # floor dominates
+    assert L4.cooler_mass(0.0, 100.0, 300.0, 1.0e3) == 0.0        # no cooler -> no floor mass
+    big = L4.cooler_mass(1.0e6, 100.0, 300.0)
+    assert L4.cooler_mass(1.0e6, 100.0, 300.0, 5.0) == big        # floor below Strobridge: no effect
+
+
+# ------------------------------------------- WP4 sensitivity engine (D) ---
+def _sens_knobs():
+    """A pair of hand-built swept knobs (property-free): the active fluid's Carnot
+    fraction and the controller factor, mapped straight onto TradeCase fields."""
+    from cryosand import sensitivity as SENS
+    import dataclasses
+    eta = SENS.Knob("cryocooler.eta_carnot.Hydrogen", 0.05, 0.10, 0.075,
+                    lambda c, v: dataclasses.replace(c, eta_carnot=v))
+    ctrl = SENS.Knob("cryocooler.controller_factor", 0.0, 1.4, 0.0,
+                     lambda c, v: dataclasses.replace(c, controller_factor=v))
+    return eta, ctrl
+
+
+def test_build_knobs_skips_unranged_and_wires_foam():
+    """build_knobs takes only ranged entries and turns a foam thickness into the
+    series resistance R_foam (t / (k A))."""
+    from cryosand import sensitivity as SENS
+    from cryosand.register import Entry
+    c = _trade_case()
+    foam_k = 3.0e-4
+    entries = {
+        "cryocooler.eta_carnot.Hydrogen": Entry("cryocooler.eta_carnot.Hydrogen",
+                                                 0.075, 0.05, 0.10, "", "", "provisional", ""),
+        "cryocooler.T_reject": Entry("cryocooler.T_reject", 300.0, 300.0, 300.0,
+                                     "K", "", "provisional", ""),          # no range -> skipped
+        "foam.thickness": Entry("foam.thickness", 0.0, 0.0, 0.05, "m", "", "provisional", ""),
+    }
+    knobs = {k.name: k for k in SENS.build_knobs(entries, c, "Hydrogen", foam_k)}
+    assert "cryocooler.eta_carnot.Hydrogen" in knobs
+    assert "cryocooler.T_reject" not in knobs                              # low == high
+    foam = knobs["foam.thickness"]
+    assert foam.apply(c, 0.0).R_foam == 0.0                                # no foam -> no resistance
+    assert math.isclose(foam.apply(c, 0.05).R_foam, 0.05 / (foam_k * c.A), rel_tol=1e-12)
+
+
+def test_sensitivity_direction_eta_and_controller():
+    """A cheaper cooler (higher Carnot fraction) brings the crossover earlier; a
+    heavier cooler (higher controller factor) pushes it later. Vented, so the
+    crossover is a single clean number."""
+    from cryosand.trade import t_crossover
+    from cryosand.core.types import Design
+    eta, ctrl = _sens_knobs()
+    c = _trade_case()
+    base = t_crossover(c, UllageClosure.VENTED, 0.0, (Design.ZBO,))
+    assert math.isfinite(base)
+    t_eta_hi = t_crossover(eta.apply(c, eta.high), UllageClosure.VENTED, 0.0, (Design.ZBO,))
+    t_ctrl_hi = t_crossover(ctrl.apply(c, ctrl.high), UllageClosure.VENTED, 0.0, (Design.ZBO,))
+    assert t_eta_hi < base                       # cheaper cooler -> earlier crossover
+    assert t_ctrl_hi > base                       # heavier cooler -> later crossover
+
+
+def test_monte_carlo_is_seeded_and_ordered():
+    """Same seed -> identical summary; percentiles are ordered and inside the
+    extremes; a different seed moves it."""
+    from cryosand import sensitivity as SENS
+    from cryosand.core.types import Design
+    c, knobs = _trade_case(), list(_sens_knobs())
+    grid = _band_grid(1, 20000, 200)
+    a = SENS.monte_carlo(c, UllageClosure.VENTED, (Design.ZBO,), 0.0, knobs, n=200, seed=0)
+    b = SENS.monte_carlo(c, UllageClosure.VENTED, (Design.ZBO,), 0.0, knobs, n=200, seed=0)
+    assert a == b
+    assert a["n_finite"] > 0
+    assert a["min"] <= a["p05"] <= a["p50"] <= a["p95"] <= a["max"]
+    d = SENS.monte_carlo(c, UllageClosure.VENTED, (Design.ZBO,), 0.0, knobs, n=200, seed=1)
+    assert d["p50"] != a["p50"] or d["n_finite"] != a["n_finite"]
+
+
+def test_sensitivity_one_at_a_time_brackets_the_base():
+    """For a monotone knob (controller factor) the base crossover lies between the
+    low-end and high-end single crossovers."""
+    from cryosand import sensitivity as SENS
+    from cryosand.trade import t_crossover
+    from cryosand.core.types import Design
+    _, ctrl = _sens_knobs()
+    c = _trade_case()
+    base = t_crossover(c, UllageClosure.VENTED, 0.0, (Design.ZBO,))
+    lo = t_crossover(ctrl.apply(c, ctrl.low), UllageClosure.VENTED, 0.0, (Design.ZBO,))
+    hi = t_crossover(ctrl.apply(c, ctrl.high), UllageClosure.VENTED, 0.0, (Design.ZBO,))
+    assert lo <= base <= hi
+
+
+# ------------------------------------------------- WP5 validation (bounds) ---
+def test_classify_regions():
+    """classify labels each point against the slow (homogeneous) and fast
+    (thinnest two-zone) bounds; points on a bound count as inside."""
+    from cryosand import validation as V
+    slow = [1.0, 1.0, 1.0]
+    fast = [2.0, 2.0, 2.0]
+    labels = V.classify([0.5, 1.5, 2.5], slow, fast)
+    assert labels == [V.BELOW_SLOW, V.INSIDE, V.ABOVE_FAST]
+    assert V.classify([1.0, 2.0], [1.0, 2.0], [1.0, 2.0]) == [V.INSIDE, V.INSIDE]
+    assert V.on_slow_bound([1.0, 2.0], [1.0, 2.0])
+
+
+def _flux_dataset(temps, fluxes, cold=20.0, thick=0.0254):
+    from cryosand import validation as V
+    return V.Dataset(name="synthetic_flux", kind="flux", fluid="Hydrogen",
+                     citation="test fixture",
+                     meta=dict(cold_boundary_K=cold, blanket_thickness_m=thick),
+                     points=dict(T_warm_K=list(temps), flux_W_m2=list(fluxes)))
+
+
+def test_mli_flux_gap_constant_keff_matches_linear_data():
+    """When the measured flux rises exactly in proportion to ΔT, a constant k_eff
+    reproduces it: zero gap and trend_miss == 1."""
+    from cryosand import validation as V
+    cold, thick, k = 20.0, 0.0254, 3.0e-5
+    temps = [164.0, 305.0]
+    fluxes = [k * (T - cold) / thick for T in temps]      # constant-k_eff data
+    g = V.mli_flux_gap(_flux_dataset(temps, fluxes, cold, thick))
+    assert all(abs(r["gap_frac"]) < 1e-12 for r in g["points"])
+    assert math.isclose(g["trend_miss"], 1.0, rel_tol=1e-12)
+
+
+def test_mli_flux_gap_flags_temperature_trend():
+    """When the measured flux rises faster than ΔT (k_eff grows with temperature),
+    the warm-boundary gap is positive and trend_miss > 1."""
+    from cryosand import validation as V
+    cold, thick = 20.0, 0.0254
+    temps = [164.0, 305.0]
+    dT = [(T - cold) for T in temps]
+    fluxes = [0.085, 0.085 * (dT[1] / dT[0]) * 1.3]       # 30% faster than linear at the warm end
+    g = V.mli_flux_gap(_flux_dataset(temps, fluxes, cold, thick))
+    assert abs(g["points"][0]["gap_frac"]) < 1e-12        # calibration point: exact by construction
+    assert g["points"][-1]["gap_frac"] > 0.0
+    assert g["trend_miss"] > 1.0

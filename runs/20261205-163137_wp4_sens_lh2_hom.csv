@@ -1,0 +1,16 @@
+kind,name,low,high,base,first_low_s,last_low_s,status_low,first_high_s,last_high_s,status_high,first_low_days,last_low_days,first_high_days,last_high_days,n,seed,n_finite,n_inf,n_floor,p05,p50,p95,min,max,base_single_days,p05_days,p50_days,p95_days,min_days,max_days,reason
+one_at_a_time,cryocooler.eta_carnot.Hydrogen,0.05,0.1,0.075,10581234.830360254,21995445.6772548,band,8052798.10806419,19824634.828616913,band,122.46799572176221,254.57691756081945,93.20368180629849,229.45179199788095,,,,,,,,,,,,,,,,,
+one_at_a_time,cryocooler.T_reject,250.0,350.0,300.0,8017922.379433847,17589298.45028867,band,10615939.140878143,22006052.53380396,band,92.8000275397436,203.57984317463738,122.86966598238591,254.69968210421249,,,,,,,,,,,,,,,,,
+one_at_a_time,cryocooler.controller_factor,0.0,1.4,0.0,8083672.957860163,19826069.32732476,band,15620188.928880408,24238280.55140007,band,93.56102960486301,229.46839499218473,180.78922371389362,280.5356545300934,,,,,,,,,,,,,,,,,
+one_at_a_time,cryocooler.floor_mass,0.0,20.0,0.0,8083672.957860163,19826069.32732476,band,20125035.17436963,20125035.17436963,single,93.56102960486301,229.46839499218473,232.92864785150033,232.92864785150033,,,,,,,,,,,,,,,,,
+one_at_a_time,power_system.specific_mass,0.01,0.05,0.025,8040043.527279043,17595550.662102435,band,10605940.150059383,21996621.221794967,band,93.05605934350744,203.6522067372967,122.75393692198361,254.59052340040472,,,,,,,,,,,,,,,,,
+one_at_a_time,radiator.areal_density,3.0,12.0,5.0,8065557.224968748,19825285.705198742,band,10576448.896603465,21995188.343589924,band,93.35135677047163,229.4593252916521,122.41260296994751,254.5739391619204,,,,,,,,,,,,,,,,,
+one_at_a_time,foam.thickness,0.0,0.05,0.0,8083672.957860163,19826069.32732476,band,9560237.005922912,21131449.074893113,band,93.56102960486301,229.46839499218473,110.65089127225592,244.57695688533695,,,,,,,,,,,,,,,,,
+monte_carlo,,,,,,,,,,,,,,,500,0,500,0,0,16223628.52662136,23161633.945956238,29354878.449182983,11647899.341807583,32954358.163680073,203.68838507271502,187.77347831737686,268.0744669670861,339.7555376062845,134.8136497894396,381.41618245000086,
+inert,foam.k_eff,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,no effect while foam thickness is 0 (baseline); matters only with foam.thickness
+inert,struts.scaling_exponent,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,no effect at radius == strut r_ref (baseline); matters only off the reference radius
+inert,tank_structure.sigma_allow,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,acts only through the wall penalty (off by default)
+inert,tank_structure.density,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,acts only through the wall penalty (off by default)
+inert,tank_structure.safety_factor,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,acts only through the wall penalty (off by default)
+inert,tank_structure.min_gauge,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,acts only through the wall penalty (off by default)
+inert,tank_structure.P_base,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,acts only through the wall penalty / vent-at-base option (off by default)

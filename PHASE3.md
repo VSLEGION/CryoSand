@@ -144,19 +144,31 @@ LH2 runs at 57 d; LO2 and LCH4 at 30 d. Values from Report 2 (commit `0fdfe3e`).
 | With controller factor 1.4 | vented 90.4 d; fair homogeneous band 181–304 d |
 | Wall penalty at placeholder values | +414 kg (4.71 → 7.06 mm); 709 kg with P_base = 1 atm |
 
-**Expected to change in WP1** (surface bound with the anchor). Record the new values:
+**Expected to change in WP1** (surface bound with the anchor). New values recorded
+2026-12-05 (WP1 done). The *headline* anchor (at the passive-optimum leak) is
+unchanged — it is the regression anchor — but each design is now priced at its own
+f, so the surface crossovers move. Single-bisection values here; WP2 replaces the
+surface fair/report-1 figures with bands.
 
-| Quantity | Report 2 value |
-|---|---|
-| Anchor f / surface E_store | LH2 0.100 / 2.64×10⁷ J; LO2 0.362 / 5.43×10⁸ J; LCH4 0.442 / 6.41×10⁸ J |
-| Surface hold at the passive leak | 25.4 d, 644.8 d, 598.1 d |
-| Fair t*, surface | LH2 56.8 d; LO2 116–228 d band; LCH4 156.5 d |
-| Report-1 t*, surface | 80.2 d, 337.0 d, 309.2 d |
-| With controller 1.4, surface | fair 90.5 d; report-1 116.5 d |
-| Appendix A hand check (LCH4 surface) | 156.5 d |
+| Quantity | Report 2 value | WP1 value (per-design anchor) |
+|---|---|---|
+| Anchor f / surface E_store (passive-optimum leak, headline) | LH2 0.100 / 2.64×10⁷ J; LO2 0.362 / 5.43×10⁸ J; LCH4 0.442 / 6.41×10⁸ J | unchanged (0.0997 / 2.64×10⁷; 0.3617 / 5.44×10⁸; 0.4417 / 6.41×10⁸) |
+| Surface hold at the passive leak (headline) | 25.4 d, 644.8 d, 598.1 d | unchanged |
+| Fair t*, surface | LH2 56.8 d; LO2 116–228 d band; LCH4 156.5 d | LH2 41.6 d; LO2 24.1 d; LCH4 44.3 d |
+| Report-1 t*, surface | 80.2 d, 337.0 d, 309.2 d | LH2 86.4 d; LO2 181.9 d; LCH4 164.2 d |
+| With controller 1.4, surface | fair 90.5 d; report-1 116.5 d | fair 70.2 d; report-1 128.8 d |
+| Appendix A hand check (LCH4 surface) | 156.5 d | 44.3 d (n=1 own leak 47.40 W: f 0.442→0.120, E 6.41×10⁸→1.82×10⁸ J) |
 
-For a design with the passive optimum's own leak, the new anchor must reproduce the
-old f and E_store (it is the same calculation). That is the WP1 regression test.
+Per-design surface anchor at the baseline duration (new output of `run_case.py`):
+LH2 57 d passive n=8 f=0.110 E=2.85×10⁷, partial n=7 f=0.150 E=3.66×10⁷; LO2 30 d
+passive n=2 f=0.132 E=2.05×10⁸, partial n=1 f=0.078 E=1.25×10⁸; LCH4 30 d passive
+n=1 f=0.120 E=1.82×10⁸, partial n=1 f=0.099 E=1.51×10⁸.
+
+Homogeneous numbers are untouched (report-1 376.8 / 920.9 / 692.9 d reproduced
+exactly; `test_homogeneous_untouched`).
+
+For a design with the passive optimum's own leak, the new anchor reproduces the
+old f and E_store (it is the same calculation). That is `test_anchor_regression`.
 
 ---
 
@@ -192,15 +204,15 @@ part of WP4. WP1, WP2, WP5 and WP6 are not droppable: Report 3 rests on them.
 
 ### WP0 — Housekeeping
 
-- [ ] Run the suite; record the count and the commit in the status log.
-- [ ] Mark PHASE2.md as superseded (one line at the top pointing here). Do not edit
+- [x] Run the suite; record the count and the commit in the status log.
+- [x] Mark PHASE2.md as superseded (one line at the top pointing here). Do not edit
       its boxes or log.
-- [ ] Confirm `scripts/crossover_band.py` and `scripts/make_fig5_1.py` run against
+- [x] Confirm `scripts/crossover_band.py` and `scripts/make_fig5_1.py` run against
       the current tree (they produced Report 2 Fig. 5.1 and the band edges).
 
 ### WP1 — Per-design conduction anchor (D1) — research-critical
 
-- [ ] Tests first:
+- [x] Tests first (`tests/test_anchor.py`, all green):
   - `test_anchor_regression`: with the passive optimum's leak, the new anchor gives the
     Report 2 f and E_store for LH2, LO2 and LCH4 (relative 1e-6).
   - `test_anchor_self_consistent`: for any design, E_store(f(t_hold)) = Q_leak · t_hold
@@ -211,116 +223,157 @@ part of WP4. WP1, WP2, WP5 and WP6 are not droppable: Report 3 rests on them.
   - `test_anchor_caps_at_homogeneous`: when the layer would exceed the liquid, f = 1 and
     E_store equals the homogeneous value exactly.
   - `test_homogeneous_untouched`: homogeneous results are bit-identical to before.
-- [ ] Implement in `l3_ullage.py` / `l5_closure.py` (pure functions), wire through
-      `trade.design_mass`, `partial_breakdown` and `best_design`. Cache E_store per
-      (fluid, fill, P_vent, closure, leak, duration) where it helps run time.
-- [ ] `run_case.py` reports, for each design it prices, the f and E_store it used.
-- [ ] Rerun the three baselines and the controller case with `--save`. Log every §4
-      "expected to change" value, old → new.
-- [ ] Recompute Appendix A's hand check from the new E_store for the one-sub-blanket
-      design and its partial design; record the new hand-check numbers in the log.
+- [x] Implement in `l3_ullage.py` (`conduction_layer_fraction`, pure) / `model.py`
+      (`conduction_layer_fraction_at_time`, `anchor_provider`); wire through
+      `trade.design_mass`, `partial_breakdown` and `best_design` via `_E_at`
+      (E_store may be a float OR a per-design provider callable). Passive E_store
+      cached per leak inside the provider.
+- [x] `run_case.py` reports, for each design it prices, the f and E_store it used
+      (new `surf_{passive,partial,zbo}_*` output keys and a printed block).
+- [x] Rerun the three baselines and the controller case with `--save` (runs/
+      `*_wp1_*`). §4 "expected to change" values logged old → new.
+- [x] Recompute Appendix A's hand check from the new E_store for the one-sub-blanket
+      design and its partial design; recorded in §4 (156.5 → 44.3 d).
 
 ### WP2 — Crossover band in the trade (D2)
 
-- [ ] Move the logic of `scripts/crossover_band.py` into `trade.crossover_band(case,
-      closure, active, t_grid)`: geometric grid, bisection on each sign change, edges at
-      zero tolerance and at a 1 kg tolerance, switch count, largest lead each side,
-      and a status (`single`, `band`, `closed_never_pays`, `active_from_start`,
-      `passive_throughout`).
-- [ ] `run_case.py` prints the band and status; the old one-hour floor never appears.
-- [ ] Insulation step option: `layers_per_step` (default 10, as now; allow 1) and
-      `n_min` (default 1, allow 0 = no blanket). `optimizer_at_edge` flag when the optimum
-      sits at n_min or n_max.
-- [ ] Tests: a smooth synthetic case returns `single` at the closed-form t*; a staircase
-      case returns `band`; the wall-penalty baseline returns `closed_never_pays`;
-      `layers_per_step = 10` reproduces the Report 2 band edges (before WP1's change, or
-      against a pinned fixture).
-- [ ] Rerun the band scans with single-layer steps and record the edges. These replace
-      the numbers that were cut from Report 2 Section 6.2.
+- [x] `trade.crossover_band(c, closure, active, E_store, t_grid, tol_kg, n_min)`:
+      geometric grid, bisection on each sign change, edges at zero tolerance and at
+      1 kg, switch count, largest lead each side, `optimizer_at_edge`, and a status
+      (`single`, `band`, `closed_never_pays`, `active_from_start`, `passive_throughout`).
+      Returns a frozen `CrossoverBand`. Reproduces `crossover_band.py` exactly
+      (LH2 hom 93.6–229.5 / 94.3–230.4, 11 switches).
+- [x] `run_case.py` prints the band and status per closure/definition; the old
+      one-hour floor is gone (degenerate cases print the status word, e.g.
+      `active_from_start`). Single `t_star_*` values kept but floor-guarded (nan).
+- [x] Insulation step option: `layers_per_step` (register default 10; `--layers-per-step 1`
+      for single-layer) in `scenario.trade_case` (scales `n_max`); `n_min` (default 1,
+      0 = bare tank) in `best_design`/`crossover_band`; `optimizer_at_edge` flag.
+- [x] Tests: `test_band_single_analytic` (smooth → single at the closed-form t*),
+      `test_band_homogeneous_is_a_staircase` (→ band), `test_band_report2_fixture_layers_per_step_10`
+      (pinned hom edges), plus synthetic `active_from_start` / `passive_throughout` /
+      `closed_never_pays`. The wall-penalty baseline returns **`active_from_start`, not
+      `closed_never_pays`** as the plan expected — the penalty falls only on the
+      pressurising passive/partial designs, so an unpenalised ZBO wins from the start
+      (`test_band_wall_penalty_no_floor`). Flagged for the owner (§8).
+- [x] Reran the band scans at default (10-layer) and single-layer steps for all three
+      fluids; edges recorded in §11 and saved (runs/`*_wp2_band_default*`,
+      runs/`*_wp2_band_l1*`). Single-layer turns the coarse band into a fine sub-kg
+      sawtooth; the <1 kg-tolerance band is the meaningful crossover region.
 
 ### WP3 — Model options from the physics check (D3, D4)
 
-- [ ] **Vent at P_base:** `run_case.py --p-vent` accepts `base` (= the register's
-      P_base). Test: with P_vent = P_base the wall penalty is exactly zero and the
-      result equals the no-penalty run at that P_vent.
-- [ ] **Radiator environment load** (carried from PHASE2 WP5):
-      q_net = ε_r·σ·(T_rad⁴ − T_sink⁴) − q_env,rad, with q_env,rad from the L0 functions
-      using the radiator's α, ε and view factor (register entries, provisional).
-      Tests: q_env,rad = 0 reproduces 413.4 W/m²; q_net ≤ 0 raises a clear error.
-- [ ] **Small-cooler realism**, two options, both off by default:
-  - cooler floor mass m_floor: m_cool = max(m_floor, Strobridge);
-  - capacity-dependent Carnot fraction η(Q) from a register table (provisional,
-    SOURCE NEEDED; the owner supplies points from the Strobridge/Radebaugh surveys).
-  Tests: defaults reproduce the baseline; the floor raises the Appendix A partial
-  design's mass and never lowers any design's mass.
-- [ ] Record in the log what each option does to the three baseline crossovers.
+- [x] **Vent at P_base:** `run_case.py --p-vent base` (= the register's P_base).
+      `test_vent_at_pbase_zero_wall_penalty`: with P_vent = P_base the wall penalty is
+      exactly zero and the penalised and un-penalised trade cases are identical.
+- [x] **Radiator environment load:** `L4.radiator_net_flux(eps, T_rad, T_sink, q_env_rad)`
+      = gross flux − q_env_rad, raising when q_net ≤ 0; `scenario.radiator_environment_flux`
+      computes q_env_rad from the L0 functions with the radiator's α, ε and view factors
+      (new register entries, all 0 by default → q_env_rad = 0). Tests:
+      `test_radiator_net_flux_default_is_gross` (413.4 W/m²), `test_radiator_net_flux_raises_when_overwhelmed`,
+      `test_radiator_env_flux_zero_by_default` / `_turns_on_with_register`.
+- [x] **Small-cooler realism**, both off by default:
+  - cooler floor mass: `L4.cooler_mass = max(Strobridge, floor)` (register `cryocooler.floor_mass`,
+    `TradeCase.cooler_floor`); only applies when a cooler exists.
+  - capacity-dependent η(Q): `L4.carnot_fraction(Q, eta_const, points)` (register
+    `cryocooler.eta_vs_Q.points`, `TradeCase.eta_points`); empty table → constant η.
+  Tests: `test_cooler_mass_floor`, `test_carnot_fraction_*`, `test_cooler_floor_never_lowers_and_raises_partial`
+  (floor raises the LCH4 partial, never lowers any design), `test_eta_points_default_matches_constant`.
+- [x] Crossover impact recorded in §11. Vent at P_base (2 bar) is the one option with a
+      real register value; the floor/η(Q)/radiator loads are off until the owner sources
+      their inputs (§8), so their impact is left to the sensitivity sweep (WP4).
 
 ### WP4 — Register, sensitivity, benchmark (rest of PHASE2 WP5)
 
-- [ ] Register schema per entry: `value, low, high, unit, source, status (sourced |
+- [x] Register schema per entry: `value, low, high, unit, source, status (sourced |
       provisional | assumption), note`. Test `test_register_schema`: every entry has
-      every field; every non-sourced entry has low ≤ value ≤ high.
-- [ ] New entries from WP3, all `provisional` + `SOURCE NEEDED` until the owner fills them.
-- [ ] `sensitivity(case, closure, active)`: t* (band edges) at each non-sourced
+      every field; every non-sourced entry has low ≤ value ≤ high. (`cryosand/register.py`,
+      `tests/test_register.py`.)
+- [x] New entries from WP3, all `provisional` + `SOURCE NEEDED` until the owner fills them.
+      Provisional sweep ranges also added to `T_reject`, `power_system.specific_mass`,
+      `radiator.areal_density` (each marked SOURCE NEEDED).
+- [x] `sensitivity(case, closure, active)`: t* (band edges) at each non-sourced
       parameter's low and high, one at a time; then a seeded Monte Carlo band (uniform
-      over ranges, N = 500). Saved to `runs/`.
-- [ ] **Plachta & Kittel preset** (`pk2003`): fixed 243 K environment, 273 K reject,
+      over ranges, N = 500). Saved to `runs/`. (`cryosand/sensitivity.py`,
+      `scripts/sensitivity.py`; property-free tests in `test_limits.py`.)
+- [x] **Plachta & Kittel preset** (`pk2003`): fixed 243 K environment, 273 K reject,
       controller factor 1.4, k_eff matched to their MLI heat flux (their 1.8 degradation
       factor applied to the flux, not to sourced Lockheed coefficients). Output: our
       vented t* for LH2, LO2 and LCH4 under their assumptions beside their values
       (about two months, one week and two weeks). This is the explanation of the
       4–5× gap for LO2/LCH4 that Report 2 left open; report what it shows either way.
+      (`scenario.pk2003_case`, `scripts/pk2003.py`, `tests/test_benchmark.py`.)
 
 ### WP5 — Validation (PHASE2 WP6)
 
-- [ ] **Data format** (owner supplies): `data/validation/<name>.yaml` — fluid, tank
+- [x] **Data format** (owner supplies): `data/validation/<name>.yaml` — fluid, tank
       volume and shape, fill, heat input (W) or flux, heating configuration, initial
       pressure, citation with figure or table number — plus `<name>.csv` with columns
-      `time_s, P_Pa`. Code never invents points.
-- [ ] `scripts/bracket_check.py`: for each dataset, homogeneous and two-zone pressure
+      `time_s, P_Pa`. Code never invents points. (`cryosand/validation.py` loader +
+      `data/validation/README.md` format/template; three kinds: pressure, flux, boiloff.)
+- [x] `scripts/bracket_check.py`: for each dataset, homogeneous and two-zone pressure
       histories at the experiment's own heat input (two-zone at the anchor and over an
       f band); plot data over the bounds; table of inside / above the fast bound /
-      below the slow bound, with times. A finding, not a pass/fail test.
-- [ ] `test_bracket_machinery`: a synthetic dataset built from the homogeneous bound
-      lies exactly on the slow bound.
-- [ ] If data rises faster than the two-zone bound at its smallest f, report it. Never
-      tune f to hide it.
-- [ ] **MHTB**, two checks, each named in its test docstring:
+      below the slow bound, with times. A finding, not a pass/fail test. (Machinery
+      done and self-tested; reports "no data" until the owner supplies files.)
+- [x] `test_bracket_machinery`: a synthetic dataset built from the homogeneous bound
+      lies exactly on the slow bound. (`tests/test_validation.py`; also a fast-bound
+      over-speed flag test and the pure `classify` test.)
+- [x] If data rises faster than the two-zone bound at its smallest f, report it. Never
+      tune f to hide it. (`check_dataset` flags `faster_than_fast`; f_min is an explicit
+      input, never fitted.)
+- [~] **MHTB**, two checks, each named in its test docstring: (machinery built;
+      findings pending the owner's digitized data, §8)
   - (a) L1 heat flux vs measured 0.085 W/m² at a 164 K warm boundary and 0.22 W/m² at
     305 K (Martin & Hastings 2001). Constant k_eff is expected to miss the trend
-    (flux rises 2.6× while ΔT rises 2.0×); record the gap.
+    (flux rises 2.6× while ΔT rises 2.0×); record the gap. (`validation.mli_flux_gap`
+    + `scripts/mhtb_check.py`; measured values come from an owner `flux` dataset, not
+    hard-coded — "no data" until supplied. Logic self-tested on synthetic data.)
   - (b) L3 boil-off from the measured heat input vs measured boil-off, within 10 % →
-    un-skip `test_boiloff_published`.
-- [ ] These checks use the owner's data files only. If a file is missing, the check
+    un-skip `test_boiloff_published`. (Test now loads a `boiloff` dataset if present and
+    asserts the 10 % match; skips cleanly with no data. Machinery self-tested.)
+- [x] These checks use the owner's data files only. If a file is missing, the check
       reports "no data" and the session moves on.
 
 ### WP6 — Sweeps and the crossover map (PHASE2 WP7)
 
-- [ ] `trade.sweep(grid, closures, active_sets)` → tidy pandas DataFrame, one row per
+- [x] `trade.sweep(grid, closures, active_sets)` → tidy pandas DataFrame, one row per
       (propellant, environment, radius, fill, P_vent, closure, definition): band edges,
       status, optimum n per design, Q_leak, Q_lift, hold time, and flags (`liquid_full`,
       `optimizer_at_edge`, `radiator_cannot_reject`). Saved through `--save` with provenance.
-- [ ] Default grid: propellants {LH2, LO2, LCH4} × radius {1, 2, 4} m × every environment
+      (`trade.SweepCell` + `trade.sweep`, pandas imported lazily so trade.py stays pure;
+      cells built in `scripts/sweep.py`; snapshot columns at the band's reference duration.)
+- [x] Default grid: propellants {LH2, LO2, LCH4} × radius {1, 2, 4} m × every environment
       preset in the register × fill {0.90, 0.95} × closures {vented, surface (anchor),
       homogeneous} × definitions {fair, report-1}, at P_vent = 3 bar. Add P_vent = P_base
-      as a second slice.
-- [ ] Map script: t* over radius × environment for each propellant and closure, plus a
+      as a second slice. (108 cells → 648 rows in ~3.8 min; saved `runs/*_wp6_map`.)
+- [x] Map script: t* over radius × environment for each propellant and closure, plus a
       **difference map** (homogeneous minus surface) showing where the mixing assumption
       changes the answer. Bands drawn as bands (both edges), never one edge.
-- [ ] Target: the default grid finishes in under 10 minutes on a laptop. Multiprocessing
-      only if needed.
-- [ ] One paragraph in the status log: where in the map closing the tank pays, where the
+      (`scripts/crossover_map.py`; cells annotated first–last, flagged cells greyed; a
+      fill slice chosen explicitly, default 0.90.)
+- [x] Target: the default grid finishes in under 10 minutes on a laptop. Multiprocessing
+      only if needed. (~228 s single-process; not needed.)
+- [x] One paragraph in the status log: where in the map closing the tank pays, where the
       closure choice flips the architecture, and which cells are flagged.
 
 ### WP7 — App v2, trimmed (PHASE2 WP8)
 
-- [ ] `3_Crossover_Map.py`: heatmap of t* over two chosen axes; closure and definition
-      selectors; difference map; hover shows designs, band edges and flags. Loads the
-      latest saved sweep.
-- [ ] `4_Validation.py`: bracket plot per dataset; MHTB comparison; inside/outside table.
-- [ ] Band display on the existing pages (edges, not one value).
-- [ ] `AppTest` for each new page.
-- [ ] Sensitivity and register pages, and the compare tray, only if time remains.
+- [x] `3_Crossover_Map.py`: heatmap of t* over radius × environment; closure, definition,
+      P_vent and fill selectors; difference map (hom − surf); cells annotated first–last,
+      hover shows status, band edges and optimum n per side, flagged cells greyed. Loads the
+      latest saved sweep (`compute.load_latest_sweep` / `map_slice`).
+- [x] `4_Validation.py`: bracket plot per pressure dataset with an inside/above/below table;
+      MHTB flux gap and boil-off comparison. Shows "no data" with the file format until the
+      owner supplies files.
+- [x] Band display on the existing pages (edges, not one value). (`compute.evaluate` now
+      returns a `band` per closure; the home page crossover cards show the band via
+      `compute.band_label`, single value in the tooltip.)
+- [x] `AppTest` for each new page. (4 new tests in `tests/test_app.py`: band in results,
+      sweep load + pivot, and both pages run with or without data.)
+- [~] Sensitivity and register pages, and the compare tray, only if time remains. (Deferred:
+      not required for Report 3; the WP4 sensitivity and register already have CLIs and tests.)
+- Bounds extracted to `cryosand/bracket.py`, shared by the script, the app and the tests.
 
 ### WP8 — Report 3 outputs (requires Gate B; finishes at Gate C)
 
@@ -380,12 +433,31 @@ part of WP4. WP1, WP2, WP5 and WP6 are not droppable: Report 3 rests on them.
   each one must be addressed in Report 3.
 - Report 3 due date and any required template.
 - Source register values and ranges (WP3/WP4 entries), above all η, power and radiator
-  specific mass, MLI k_eff, P_base, σ_allow and SF.
+  specific mass, MLI k_eff, P_base, σ_allow and SF. New WP3 entries, all provisional and
+  off by default: `cryocooler.floor_mass`, `cryocooler.eta_vs_Q.points` (Strobridge/Radebaugh
+  survey points), and `radiator.alpha` / `view_factor_sun` / `view_factor_planet` (the
+  radiator environmental-load coupling).
+- **Provisional sweep ranges added in WP4, all `SOURCE NEEDED`** (value unchanged, range is
+  mine for the sensitivity sweep and must be replaced by a sourced one): `cryocooler.T_reject`
+  [250, 350] K, `power_system.specific_mass` [0.010, 0.050] kg/W, `radiator.areal_density`
+  [3, 12] kg/m². The WP4 sweep below quantifies t*'s dependence on these; the band width is
+  only as trustworthy as the ranges.
+- **Verify the `pk2003` benchmark block** against Plachta & Kittel (2003) before Report 3
+  cites it: `T_env` 243 K, `T_reject` 273 K, `controller_factor` 1.4, `mli_degradation` 1.8,
+  and the `reference_days` (approx. 60 / 7 / 14 d for LH2 / LO2 / LCH4) — confirm whether those
+  are passive hold times or passive-vs-ZBO crossovers, since our number is the vented crossover.
 - Digitize Aydelott, Lin and Van Dresar pressure histories and the MHTB heat-flux and
   boil-off data into `data/validation/`, with figure/table citations.
 - Supply capacity–efficiency points if the η(Q) option is to be used.
 - All git operations; commit before Gate C so outputs are clean.
 - Report prose, and a check of the program's policy on AI assistance before submission.
+- **Decide (WP2):** the wall-penalty baseline comes out `active_from_start`, not
+  `closed_never_pays` as the plan guessed. The penalty is charged only to the
+  pressurising PASSIVE/PARTIAL designs (a ZBO tank stays near storage pressure), so
+  an unpenalised ZBO cooler is lighter from the shortest mission — the closed passive
+  tank is simply dominated. If instead every design should carry the structural wall
+  (built for vent pressure regardless), the penalty would cancel in the trade and not
+  move the crossover; say which modelling choice to keep.
 
 ## 9. Suggested schedule
 
@@ -419,3 +491,11 @@ Compress or drop per §5 if the due date is closer than this.
 | Date | Session | Done | Notes |
 |---|---|---|---|
 | 2026-12-05 | planning | PHASE3.md written | Start: 80 passed / 1 skipped at `0fdfe3e` (dirty). PHASE2 WP0–WP4 done; WP5 partial (controller, struts, foam); WP6–WP10 not started |
+| 2026-12-05 | WP0 | Housekeeping done | Suite 80 passed / 1 skipped at committed HEAD `6f8666e`. PHASE2.md marked superseded (header line, boxes/log untouched). `crossover_band.py` + `make_fig5_1.py` both run on the current tree; LH2 reproduces Report 2 edges exactly (surf fair 56.8 d / report-1 80.2 d; hom fair 94–230 d / report-1 376.8 d). |
+| 2026-12-06 | WP7 | App v2: Crossover Map + Validation pages, band display | Suite 141 passed / 1 skipped (4 new tests in `tests/test_app.py`). Bounds factored into `cryosand/bracket.py` (f_band, bounds, check_dataset) so the script, app and tests share one implementation; `scripts/bracket_check.py` and `tests/test_validation.py` now use it. `cryosand/app/pages/3_Crossover_Map.py` loads the newest sweep (`compute.load_latest_sweep`, picks the latest runs/*.json with meta.tool==sweep.py) and draws, per propellant, a radius×env heatmap of the first band edge for the chosen closure plus a hom−surf difference map; cells annotated first–last, hover shows status/edges/optimum n, flagged cells greyed; selectors for definition, P_vent, fill, closure (`compute.map_slice`). `cryosand/app/pages/4_Validation.py` draws a plotly bracket plot per pressure dataset with an inside/above/below table, the MHTB flux gap and boil-off comparison, and a "no data" state with the file format until the owner supplies files (`compute.bracket_curves/mhtb_flux_tables/mhtb_boiloff_rows`). Home-page crossover cards now show the **band** (edges) via `compute.band_label`, single value in the tooltip; `compute.evaluate` gained a per-closure `band` (SURFACE priced through the anchor provider, D1). New plotly builders in `figures.py` (crossover heatmap, difference, bracket, MHTB flux). Deferred (time): the sensitivity/register pages and compare tray — not needed for Report 3; both already have CLIs + tests. Verified by AppTest (project standard); no live server run. |
+| 2026-12-05 | WP6 | Sweep + crossover map and difference map | Suite 137 passed / 1 skipped (new `tests/test_sweep.py`, 4 property-free pandas-only tests). `trade.SweepCell` + `trade.sweep` emit one tidy row per (propellant, env, radius, fill, P_vent, closure, definition) — band edges (days), status, switches, leads, reference-duration snapshot (n per side, Q_leak, Q_lift, hold), and the flags `liquid_full`/`optimizer_at_edge`/`radiator_cannot_reject`; pandas imported lazily so trade.py stays pure. `scripts/sweep.py` builds the cells (CoolProp; anchor provider for SURFACE, probed for liquid-full in the builder so failures surface there), runs the default grid (3 fluids × 3 radii {1,2,4} m × 3 envs × 2 fills {0.90,0.95} × 3 closures × 2 defns, P_vent 3 bar and P_base), **648 rows in 228 s** single-process (target <10 min met; no multiprocessing). `scripts/crossover_map.py` draws, per propellant, t* over radius×env for each closure plus a hom−surf difference map, bands shown as first–last, flagged cells greyed; a fill slice is chosen explicitly (default 0.90). Saved `runs/*_wp6_map.{json,csv}` and `runs/crossover_map_fair_3bar_fill{0.9,0.95}.png`. **Findings (fair, 3 bar):** status counts 514 single / 26 band / 108 liquid-full. At **fill 0.90 a cooled design pays in every closed cell** (54/54 finite crossover); fastest for the dense cryogens at small radius / LEO (LO2 surface 20–28 d, LCH4 38–50 d, LH2 42–49 d). **The closure choice dominates *when* closing pays:** the hom−surf first-edge gap is large and positive everywhere and grows with radius and distance — LH2 +50 to +339 d, LO2 +131 to +1161 d, LCH4 +129 to +1388 d (well-mixed makes closing look far less attractive, most of all for LO2/LCH4 at r=4 m, Mars). Surface and homogeneous give a *different status* in 5 cells (band↔single). **At fill 0.95 every closed cell is liquid-full** (0/54 pay) — the ullage is too small to reach P_vent before the warm zone fills; vented is unaffected. No cell hit `radiator_cannot_reject` on this grid. |
+| 2026-12-05 | WP5 | Validation machinery (bracket + MHTB) — **Gate B (machinery)** | Suite 133 passed / 1 skipped (`tests/test_validation.py` 4 + 3 property-free in `test_limits.py`; `test_boiloff_published` still skips — no data). **No owner data yet**, so every real finding waits (§8); what is built and self-tested: `cryosand/validation.py` loads three dataset kinds (pressure/flux/boiloff) from `data/validation/` with a required citation, coerces metadata to float, and returns "no data" (never an error) when the directory is empty or absent; format documented in `data/validation/README.md`. `scripts/bracket_check.py` builds the homogeneous (slow) and two-zone (fast, at the conduction anchor and down an f band) pressure bounds for each `pressure` dataset, classifies every point inside / above fast / below slow with first-crossing times, and plots data over the bounds (matplotlib → runs/). `test_bracket_machinery`: a history built from the homogeneous bound lands exactly on the slow bound (`on_slow_bound`); a companion test confirms data above the thinnest-f two-zone bound is flagged (`faster_than_fast`), f_min an explicit input never fitted. MHTB: `validation.mli_flux_gap` fits one constant k_eff to the coldest boundary point and reports the warm-boundary gap and the measured-flux-ratio-vs-ΔT-ratio trend miss (measured values come from an owner `flux` file, not hard-coded); `scripts/mhtb_check.py` reports (a) flux and (b) boil-off, each "no data" until supplied; `test_boiloff_published` now asserts the model boil-off (Q/h_fg) matches a measured `boiloff` dataset within 10 % and un-skips automatically when one exists. Nothing saved to runs/ (no data to check). **Gate B closes once the owner digitizes Aydelott/Lin/Van Dresar pressure histories and the MHTB flux + boil-off into `data/validation/`; the checks then run unchanged.** |
+| 2026-12-05 | WP4 | Register schema, sensitivity, P&K benchmark | Suite 126 passed / 1 skipped (new `tests/test_register.py` 6, `tests/test_benchmark.py` 3, + 4 property-free sensitivity tests in `test_limits.py`). **Schema:** `cryosand/register.py` normalises every numeric register entry to `name, value, low, high, unit, source, status, note` (dotted names; scenario sections and non-numeric records excluded); `schema_problems` enforces a valid status and `low ≤ value ≤ high` for anything not sourced; `test_register_schema` green. **Sensitivity:** `cryosand/sensitivity.py` (pure, no CoolProp — perturbs `TradeCase` fields directly, so N=500 runs in seconds) + `scripts/sensitivity.py`. Sweeps the 7 ranged, un-sourced knobs that move t* at baseline (η, T_reject, controller, floor, s_pow, s_rad, foam t); the 2+5 ranged-but-inert knobs (foam k, strut exponent at r=r_ref, tank_structure.* behind the off wall penalty) are listed, not swept. LH2 LEO hom fair: baseline band 93.6–229.5 d; one-at-a-time t*(low→high): η 122.5→93.2, T_reject 92.8→122.9, controller 93.6→180.8, floor 93.6→232.9, s_pow 93.1→122.8, s_rad 93.4→122.4, foam 93.6→110.7 d; Monte-Carlo single-crossover band (t_crossover, as Report 2) p05/p50/p95 = 187.8 / 268.1 / 339.8 d (controller and floor, both baselined at their range's low end, dominate the upward spread). Added provisional SOURCE-NEEDED ranges for T_reject, specific_mass, areal_density. **P&K benchmark:** `scenario.pk2003_case` + `scripts/pk2003.py` + `pk2003` register block (243 K env, 273 K reject, controller 1.4, k_eff ×1.8 degradation). Our vented t* vs their reported: LH2 75.3 vs ~60 d (1.26×), LO2 2.0 vs ~7 d (0.29×), LCH4 3.2 vs ~14 d (0.23×) — under their own assumptions our dense-cryogen crossovers are ~3–4× SHORTER, so the degradation/controller/reject do not close the gap the other way; active cooling pays even faster than they report (owner to verify whether their figures are holds or crossovers, §8). Saved runs/`*_wp4_sens_lh2_hom*`, runs/`*_wp4_pk2003*`. |
+| 2026-12-05 | WP3 | Model options from the physics check (D3, D4) | Suite 110 passed / 1 skipped (new `tests/test_options.py` + property-free additions to `test_limits.py`). Three options, all off by default and reproducing Report 2 exactly: (1) **vent at P_base** (`--p-vent base`) — no wall penalty when P_vent = P_base; venting LEO at P_base (2 bar) vs 3 bar drops the homogeneous report-1 crossover LH2 376.8→215.9, LO2 920.9→546.2, LCH4 692.9→410.4 d (less stored energy, lower P_max, zero structural penalty). (2) **radiator environment load** — `L4.radiator_net_flux` subtracts q_env (from L0 with radiator α/ε/view factors, new register entries, default 0 → 413.4 W/m² net); raises if q_net ≤ 0. (3) **small-cooler realism** — `L4.cooler_mass` floors the Strobridge mass (register `floor_mass`, default 0) and `L4.carnot_fraction` allows η(Q) from a register table (default empty → constant η). New `TradeCase` fields `cooler_floor`, `eta_points`; `scenario`/`run_case`/`crossover_band` wired. Register `radiator.T_sink` set to 4.0 K to match `constants.T_DEEP_SPACE` (baseline bit-identical). Floor/η/radiator loads need owner-sourced inputs before their crossover impact is quantified (§8); deferred to the WP4 sensitivity sweep. Nothing saved to runs/. |
+| 2026-12-05 | WP2 | Crossover band in the trade (D2) — **Gate A** | Suite 104 passed / 1 skipped. `trade.crossover_band` + `CrossoverBand` added (status, tol-0 and tol-1 kg edges, switches, leads, `optimizer_at_edge`); `best_design` gained `n_min`; `scenario.trade_case` gained `layers_per_step` (scales n_max). run_case prints bands + status (no one-hour floor); crossover_band and run_case take `--layers-per-step`. Tests: 3 in `tests/test_band.py` + 4 property-free in `tests/test_limits.py`. **Wall-penalty is `active_from_start`, not `closed_never_pays`** (plan error; penalty only on pressurising designs) — flagged §8. Corrected baseline bands (10-layer): LH2 surf fair 41.6 d (single), hom 93.6–229.5 d (11 sw); LO2 surf 24.1–85.9 d (3 sw), hom 316.5–623.4 d (3 sw); LCH4 surf 44.3 d (single), hom 351.4 d (single); report-1 LH2/LO2/LCH4 surf 86.4/181.9/164.2, hom 376.8/920.9/692.9 d. Homogeneous reproduces §4 exactly. Single-layer (§6.2 replacement, <1 kg band): LH2 hom ≈247 d (single), LO2 hom 159.5–562.8 d, LCH4 hom 141.9–489.0 d; surf LO2 12.8–78.1, LCH4 8.3–83.5, LH2 42.7 d — finer steps give a sub-kg sawtooth (21–27 raw switches). Saved runs/`*_wp2_band_default*`, runs/`*_wp2_band_l1*`. Gate A: WP1+WP2 ticked, tests green, three baselines + band scans rerun, §4 logged. |
+| 2026-12-05 | WP1 | Per-design conduction anchor (D1) | Suite 96 passed / 1 skipped (new `tests/test_anchor.py`, 6 tests). E_store is now a float OR a per-design provider (`model.anchor_provider`); passive anchored at its own leak, partial grown for the mission, capped at homogeneous. Homogeneous untouched (`test_homogeneous_untouched`; report-1 376.8/920.9/692.9 d reproduced). Surface crossovers moved — **fair**: LH2 56.8→41.6, LO2 116–228 band→24.1, LCH4 156.5→44.3 d; **report-1**: LH2 80.2→86.4, LO2 337.0→181.9, LCH4 309.2→164.2 d; **controller 1.4**: fair 90.5→70.2, report-1 116.5→128.8 d. Appendix A hand check 156.5→44.3 d (LCH4 n=1, own leak 47.40 W: f 0.442→0.120, E 6.41→1.82×10⁸ J). LO2/LCH4 came down as D1 predicted (the passive-optimum-leak E was overstated for the low-n designs that set those crossovers). run_case single-bisection values; WP2 produces the bands. `crossover_band.py`'s scan was also switched to the per-design provider so the script stays self-consistent (LH2 surface band now 41.6 d, matching the search value); WP2 relocates this logic into `trade.crossover_band`. 4 runs saved (runs/`*_wp1_*`). |
