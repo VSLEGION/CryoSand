@@ -1,0 +1,159 @@
+%% ===========================================================================
+%% CHECK (PHASE3.md WP8): ported from Report 2, Ch. 5 (Results) for Report 3. Prose is the owner's.
+%% Re-verify every quoted number against results_macros.tex (\input in the main file).
+%% corrected bands (Table \ref{tab:fairtrade}), sensitivity (\ref{tab:sensitivity}), benchmark (\ref{tab:benchmark}), map (fig8). Fig 5.1 band -> fig5_mass_saved_band.
+%% Reconcile figure/ref keys with report3/figures/.
+%% ===========================================================================
+%=====================================================================
+\chapter{Results: What Closing the Vent Does to the Crossover}\label{ch:results}
+
+\emph{All results use provisional parameters (Section~\ref{sec:prov}). They show the structure of the
+trade, not final predictions.}
+
+Here is the short version. Closing the vent moves the crossover for every propellant, and the
+homogeneous bound always gives a later crossover than the surface bound. The rest of this chapter shows
+how much, and why.
+
+\section{Cases}
+The baseline tank is the one from the first report~\cite{srinivasan2026}: LEO at 400~km
+($1.31\times10^{6}$~ft), radius 2~m (6.6~ft), cylinder length $1.5\,r$, 90\% fill, storage at 1~atm
+(14.7~psi) and venting at 3~bar (43.5~psi). The \LHt\ case runs at 57~days, and the \LOt\ and \LCHf\
+cases at 30~days. That duration sets the insulation optima of Table~\ref{tab:mass} and the conduction
+anchor of Table~\ref{tab:hold}. Each run is saved with its command, code version, register hash and
+CoolProp version, so any number here can be traced to the run that produced it. All runs in this
+chapter were made on 3 November 2026 at commit \texttt{0fdfe3e}, with \texttt{scripts/run\_case.py}
+for single cases and \texttt{scripts/crossover\_band.py} for the crossover bands.
+
+\section{Crossover Under Each Closure}
+Table~\ref{tab:tstar} gives the crossover under each closure and both definitions. The surface bound
+uses the conduction anchor for the layer fraction $f$.
+
+\begin{table}[H]
+\centering
+\caption{Crossover $t^*$ in days, baseline tank in LEO.}
+\label{tab:tstar}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & & \multicolumn{2}{c}{Surface bound} & \multicolumn{2}{c}{Homogeneous bound}\\
+\cmidrule(lr){3-4}\cmidrule(l){5-6}
+Propellant & Vented & Fair & Report-1 & Fair & Report-1\\
+\midrule
+\LHt  & 57.3 & 56.8 & 80.2 & 94 to 230 (203.7) & 376.8\\
+\LOt  & 1.6  & 116 to 228 (228.1) & 337.0 & 317 to 623 (316.5) & 920.9\\
+\LCHf & 2.7  & 156.5 & 309.2 & 351.4 & 692.9\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A range marks a band inside which the lighter design alternates (Section~\ref{sec:band}). The value in
+parentheses is the single crossover that the current search returns. The band edges come from
+\texttt{crossover\_band.py}, which scans 1,500 durations from 1 to 3,000~days with the model's own trade
+functions.
+
+Hydrogen comes first. Under the report-1 definition, the homogeneous bound moves the crossover
+from 57.3 to 376.8~days, and the surface bound moves it to 80.2~days. Under the fair definition, the surface bound gives 56.8~days,
+slightly below the vented value. Why below? Propellant vented at 3~bar carries less latent heat per
+kilogram than at 1~atm, so each joule vented costs a little more mass.
+
+Oxygen and methane tell a different story. Closing the vent changes the answer outright: vented
+crossovers of 1.6 and 2.7~days become months to years. The reason is mass. The same tank holds
+73,136~kg (161,237~lb) of \LOt\ but only 4,541~kg (10,010~lb) of \LHt, so a closed oxygen tank stores
+about seven times more energy under the homogeneous bound before it vents (Table~\ref{tab:hold}). A
+bigger battery buys a longer hold.
+
+\section{Stored Energy and Hold Time}
+\begin{table}[H]
+\centering
+\caption{Stored energy, hold time to 3 bar (43.5 psi) and conduction anchor.}
+\label{tab:hold}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{$E_{store}$, J (Btu)} & \multicolumn{2}{c}{Hold time, days} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Propellant & Surface & Homogeneous & Surface & Homogeneous & Anchor $f$\\
+\midrule
+\LHt  & $2.64\times10^{7}$ ($2.50\times10^{4}$) & $2.11\times10^{8}$ ($2.00\times10^{5}$) & 25.4 & 203.5 & 0.100\\
+\LOt  & $5.43\times10^{8}$ ($5.15\times10^{5}$) & $1.49\times10^{9}$ ($1.41\times10^{6}$) & 644.8 & 1,762.2 & 0.362\\
+\LCHf & $6.41\times10^{8}$ ($6.08\times10^{5}$) & $1.44\times10^{9}$ ($1.36\times10^{6}$) & 598.1 & 1,342.9 & 0.442\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The hold times use the leak of each run's passive optimum: 11.99~W (40.9~Btu/h) for \LHt, 9.75~W
+(33.3~Btu/h) for \LOt\ and 12.40~W (42.3~Btu/h) for \LCHf. The anchor uses the same leak: the conduction
+layer grows until it has absorbed its own stored energy, so $f$ is the layer reached at the surface hold
+time (Section~\ref{sec:limits}).
+For \LHt, the surface bound stores only one eighth of the homogeneous energy. That single ratio is
+Objective R in miniature.
+
+\section{Masses at the Baseline}
+\begin{table}[H]
+\centering
+\caption{Optimized passive (vented) and ZBO designs at the run duration.}
+\label{tab:mass}
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & Duration & \multicolumn{2}{c}{Passive} & \multicolumn{3}{c}{ZBO}\\
+\cmidrule(lr){3-4}\cmidrule(l){5-7}
+Propellant & days & Layers; mass & Boil-off & Layers; mass & Cooler input & Radiator\\
+\midrule
+\LHt  & 57 & 70; 254.7 kg & 2.31 kg/day & 60; 255.4 kg & 2,524 W & 6.14 m$^2$\\
+      &    & (561.6 lb)   & (5.09 lb/day) & (563.0 lb) & (8,612 Btu/h) & (66.1 ft$^2$)\\
+\LOt  & 30 & 60; 224.2 kg & 3.96 kg/day & 10; 52.8 kg & 632 W & 1.66 m$^2$\\
+      &    & (494.3 lb)   & (8.72 lb/day) & (116.5 lb) & (2,155 Btu/h) & (17.9 ft$^2$)\\
+\LCHf & 30 & 40; 133.3 kg & 2.10 kg/day & 10; 39.3 kg & 400 W & 1.08 m$^2$\\
+      &    & (293.9 lb)   & (4.62 lb/day) & (86.8 lb) & (1,364 Btu/h) & (11.6 ft$^2$)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The cooler asymmetry of the first report persists. Removing heat at 20~K (36~\degR) costs 183~W of
+input per watt lifted, against 11.6~W at 90~K (162~\degR). The \LOt\ and \LCHf\ ZBO designs therefore
+weigh about a fifth and a sixth of the \LHt\ design. Both use a single 10-layer sub-blanket, which is
+the thinnest insulation the optimizer allows. Section~\ref{sec:limits} returns to that limit.
+
+\section{Controller-Mass Sensitivity}
+Plachta and Kittel added a controller mass of 1.4 times the cooler mass~\cite{plachta2002}.
+Table~\ref{tab:ctrl} shows what that does to the \LHt\ tank.
+
+\begin{table}[H]
+\centering
+\caption{\LHt\ crossover in days, without and with the controller allowance.}
+\label{tab:ctrl}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & & & \multicolumn{2}{c}{Surface bound} & \multicolumn{2}{c}{Homogeneous bound}\\
+\cmidrule(lr){4-5}\cmidrule(l){6-7}
+$k_{ctrl}$ & ZBO mass & Vented & Fair & Report-1 & Fair & Report-1\\
+\midrule
+0 (baseline) & 255.4 kg (563.0 lb) & 57.3 & 56.8 & 80.2 & 94 to 230 & 376.8\\
+1.4~\cite{plachta2002} & 325.2 kg (717.0 lb) & 90.4 & 90.5 & 116.5 & 181 to 304 (304.1) & 460.2\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The allowance raises the vented crossover by 58\%. The optimizer responds by adding insulation: the ZBO
+design moves from 60 to 80 layers, and its leak falls from 13.79~W to 10.64~W (47.0 to 36.3~Btu/h). That
+is why the re-optimized 90.4~days sits slightly below the 91.2~days that the first report estimated with
+the insulation held fixed~\cite{srinivasan2026}.
+
+\section{Tank-Wall Pressure Penalty}\label{sec:wallres}
+The wall penalty changes the answer outright. With the placeholder structural values of
+Table~\ref{tab:prov}, a wall built for 3~bar (43.5~psi) instead of $P_{base} = 2$~bar (29.0~psi)
+thickens on the cylinder from 4.71 to 7.06~mm (0.185 to 0.278~in). That adds 414~kg (913~lb) of
+aluminum.
+
+The extra wall outweighs everything it buys. It is 1.6 times the whole \LHt\ ZBO system and 8 to 11
+times the \LOt\ and \LCHf\ systems (Table~\ref{tab:mass}). Every closed design therefore loses to ZBO
+at every duration, for all three propellants and both bounds. The crossover search then returns its
+lower limit of one hour. That value is a flag, not a result: a tank closed to 3~bar never pays. The choice falls
+back to venting versus ZBO, and the crossovers revert to the vented values of 57.3, 1.6 and 2.7~days.
+
+The result hinges on $P_{base}$. If the tank must be built for 3~bar for other reasons, the penalty
+vanishes and Table~\ref{tab:tstar} stands. If it is built for 1~atm, the penalty grows to 709~kg
+(1,562~lb). The result also assumes the tank is closed all the way to 3~bar. A tank allowed to rise only
+to $P_{base}$ pays no wall penalty and still keeps the energy stored on the way there; that case has not
+yet been run. The result is preliminary until the structural values are sourced. It is also the result
+most likely to change the architecture answer, and Chapter~\ref{ch:disc} comes back to it.

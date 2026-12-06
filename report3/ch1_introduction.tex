@@ -1,0 +1,95 @@
+%% ===========================================================================
+%% CHECK (PHASE3.md WP8): ported from Report 2, Ch. 1 for Report 3. Prose is the owner's.
+%% Re-verify every quoted number against results_macros.tex (\input in the main file).
+%% objectives R and E; phase recap. Verify any stated crossover/mass numbers against results_macros.tex.
+%% Reconcile figure/ref keys with report3/figures/.
+%% ===========================================================================
+%=====================================================================
+\chapter{Introduction: Insulate or Refrigerate?}\label{ch:intro}
+
+\emph{This chapter recaps the problem, what the first report built and what this report adds. A reader
+familiar with the first report can start at Section~\ref{sec:adds}.}
+
+\section{The Question}
+A tank of liquid hydrogen in orbit sits at about 20~K (36~\degR). Its insulated outer surface sits near
+260~K (468~\degR). Heat flows inward, always. Every watt that reaches the liquid boils it at the rate
+$\md = \Qd/h_{fg}$, and the designer has two ways to respond:
+\begin{itemize}
+\item \textbf{Passive storage:} add multilayer insulation (MLI) and accept the boil-off that remains.
+\item \textbf{Active storage (zero boil-off, ZBO):} remove the heat with a cryocooler, which needs a
+      power system and a radiator.
+\end{itemize}
+
+Passive storage pays by the day; active storage pays up front. Boil-off grows
+with mission length; cooler hardware mostly does not. Short missions favor insulation, long missions
+favor refrigeration, and somewhere between them the two cost the same mass. That duration is the
+passive/active crossover, $t^*$~\cite{plachta2002,srinivasan2026}.
+
+The project asks two questions about it:
+\begin{itemize}
+\item \textbf{Objective E (engineering):} build an open tool and use it to map $t^*$ across propellant,
+      tank scale, thermal environment and mission duration.
+\item \textbf{Objective R (research):} does the well-mixed (homogeneous) tank assumption move $t^*$, or
+      does it only change the vent schedule?
+\end{itemize}
+
+\section{Where the First Report Left Off}
+The first report~\cite{srinivasan2026} built a six-layer model, L0 to L5, that follows the heat from
+the orbital environment to the liquid and turns every design choice into mass. It also set up the
+method for Objective~R. Instead of simulating stratification directly, the method brackets it between two limits:
+\begin{itemize}
+\item the \textbf{homogeneous bound} spreads the heat over the whole tank, which gives the slowest
+      pressure rise;
+\item the \textbf{two-zone surface bound} puts all the heat into a thin layer at the interface, which
+      gives a much faster rise, though some measured tanks have risen faster still
+      (Section~\ref{sec:lit-press}).
+\end{itemize}
+If the crossover is the same under both, the mixing assumption is safe. If it moves, the gap between
+them measures how much fidelity matters.
+
+The implementation passed 57 tests and gave a vented crossover of 57.3~days for a 2~m (6.6~ft) radius
+liquid hydrogen (\LHt) tank in low Earth orbit (LEO). The two bounds were defined, but they had not yet
+been carried through the trade. That is where this report begins.
+
+\section{What This Report Adds}\label{sec:adds}
+Table~\ref{tab:status} checks the first report's promised next steps against what was delivered.
+
+\begin{table}[H]
+\centering
+\caption{Status of the next steps listed in the first report.}
+\label{tab:status}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{8.4cm}>{\raggedright\arraybackslash}p{6.6cm}@{}}
+\toprule
+Next step from the first report & Status, November 2026\\
+\midrule
+Expand the literature review (advisor's comment on the first report) & Done: Chapter~\ref{ch:lit}\\
+Carry both closed-tank bounds through the trade (Objective R) & Done\\
+Interactive interface & Done: three-page application\\
+Crossover map across scale, environment and fill (Objective E) & Not yet: baseline tank only\\
+Source the parameter register & Partial: ranges added, values still provisional\\
+Validate against MHTB boil-off within 10\% & Not yet: test written and skipped\\
+Port the 2-D wall solver & Deferred to Spring 2027\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The literature review has also been expanded, from the first report's six areas to seven, with new
+sources on reduced boil-off, pressure control and the structural cost of holding pressure
+(Chapter~\ref{ch:lit}). One finding was not on the plan. The first report's comparison was not fair to a closed tank with a
+cooler. A closed tank can absorb some heat before it vents, so its cooler only needs to remove the rest.
+This phase therefore added a third design, a ``just-enough'' partial cooler, and a second definition of the
+crossover. It also added a tank-wall pressure penalty, a cooler controller mass, a storage margin, strut
+scaling and an optional foam layer. The test suite grew from 57 to 80 tests.
+
+\section{How This Report Is Organized}
+\begin{itemize}
+\item \textbf{Chapter~\ref{ch:lit}:} the literature review, with partial cooling, pressure control and tank walls.
+\item \textbf{Chapter~\ref{ch:ext}:} the model extensions. The base physics of L0 to L5 is in the first
+      report~\cite{srinivasan2026}.
+\item \textbf{Chapter~\ref{ch:tool}:} the interactive tool.
+\item \textbf{Chapter~\ref{ch:results}:} crossovers for \LHt, liquid oxygen (\LOt) and liquid methane (\LCHf).
+\item \textbf{Chapter~\ref{ch:disc}:} what the results mean for Objective R.
+\item \textbf{Chapters~\ref{ch:verif} and~\ref{ch:next}:} verification, then limitations and next steps.
+\end{itemize}
+Appendix~\ref{app:hand} checks one fair crossover by hand, and Appendix~\ref{app:deriv} derives the
+three-design result.

@@ -75,8 +75,8 @@ homogeneous closure become a default that the surface closure is bolted onto.
 - **Anything checkable against an analytic limit gets a test that checks it.**
   Write the test first where practical.
 
-**Environment:** Python 3.11+, numpy, scipy, CoolProp, streamlit, pytest.
-Run tests with `pytest -q` before every commit.
+**Environment:** Python 3.11+ (developed on 3.13). numpy, scipy, CoolProp, PyYAML,
+pandas, streamlit, plotly, pytest. Run tests with `pytest -q` before every commit.
 
 ---
 
@@ -236,25 +236,39 @@ cryosand/
   core/
     constants.py        # sigma, G_sun, etc. Named, sourced, SI.
     properties.py       # CoolProp wrapper. Cached. Single entry point.
-    network.py          # series/parallel resistance primitives
+    network.py          # series/parallel resistance primitives (incl. k_face)
+    types.py            # frozen dataclasses + UllageClosure / Design enums
   layers/
     l0_environment.py
     l1_insulation.py
-    l2_wall.py          # ported from ThermoSand
+    l2_wall.py          # lumped R + 2-D axisymmetric FV solver (Phase 3 WP9)
     l3_ullage.py        # vented + homogeneous bound + surface bound
     l4_cooling.py
     l5_closure.py
-  model.py              # assembles layers; steady + transient drivers
-  trade.py              # parameter sweeps, crossover map, both closures
+  model.py              # assembles layers; steady driver, closed-tank energies, anchor provider
+  trade.py              # crossover band, three-design trade, sweep (both closures)
+  scenario.py           # parameters.yaml -> model inputs (the only place values are read)
+  register.py           # typed/validated view of the register (Phase 3 WP4)
+  sensitivity.py        # t* sensitivity band, one-at-a-time + Monte Carlo (WP4)
+  validation.py         # load/classify experimental data; MLI flux gap (WP5)
+  bracket.py            # shared closed-tank pressure bounds for validation (WP5)
+  gate.py               # Gate C publication check for Report 3 (WP8)
   app/
-    streamlit_app.py
-  tests/
-    test_limits.py      # analytic limits — write these first
-    test_layers.py
-    test_validation.py  # against published data
-  data/
-    materials.yaml      # k(T), areal densities, with sources
-    missions.yaml       # presets
+    streamlit_app.py    # Case Explorer (home)
+    pages/              # Inside the Tank, Insulation & Cooler, Crossover Map, Validation
+    components/         # compute, figures, sidebar, units (no physics)
+data/
+  parameters.yaml       # the parameter register (values, ranges, sources, status)
+  validation/           # owner-supplied datasets (pressure/flux/boiloff); empty until digitized
+tests/                  # at the repo root: analytic limits (test_limits), CoolProp bounds
+                        # (test_coolprop), and per-feature suites (test_anchor, test_band,
+                        # test_register, test_sensitivity via test_limits, test_validation,
+                        # test_sweep, test_app, test_options, test_benchmark, test_gate,
+                        # test_wall2d). "Write the analytic-limit test first."
+scripts/                # make_figures (Report 3), make_schematics, run_case, sweep,
+                        # crossover_map, sensitivity, pk2003, bracket_check, mhtb_check,
+                        # build_docx_report{2,3}
+report/ report2/ report3/   # First, Second, Third written reports (LaTeX + figures + macros)
 ```
 
 ---
@@ -291,7 +305,8 @@ class Cryocooler:
     T_cold: float             # K
     T_reject: float           # K
     eta_carnot: float
-    specific_mass: float      # kg per W of lift
+    s_cool_const: float       # kg per W of lift; constant-kg/W ANALYTIC LIMIT only
+                              # (the real cooler mass is Strobridge, in l4_cooling)
 
 @dataclass(frozen=True)
 class Mission:
@@ -312,6 +327,13 @@ class Design(Enum):           # Phase 2 (PHASE2.md D2); implemented in WP2
 
 Every trade function takes `UllageClosure` and the active `Design` set as
 explicit arguments. There is no default (PROJECT.md s.2; PHASE2.md D5).
+
+Two further frozen records carry the actual trade: `SystemMassParams` (in
+`core/types.py` — `specific_mass_power`, `areal_density_radiator`, `eps_radiator`,
+`T_radiator`; the L5 specific masses) and `TradeCase` (in `trade.py` — the flat,
+SI set of inputs a single steady trade consumes: `h_fg`, `T_cold`, `T_hot`, `A`,
+the resistances, and the mass params). `scenario.py` is the only place that reads
+`data/parameters.yaml` and assembles these records.
 
 ---
 
@@ -402,22 +424,36 @@ propellants and four fills, exact collapse, energy closure, liquid-full guard.
 Vented crossover map (step 9, vented closure) and closed-tank crossover at the
 LEO baseline. All report numbers regenerated from CoolProp.
 
-**Next (Phase 2, Nov–Dec 2026 — plan and gates in PHASE2.md):**
-- Cooler-mass model: settled as Strobridge everywhere a reported number is
+**Complete (Phase 2, Nov 2026 — plan and gates in PHASE2.md):**
+- Cooler-mass model settled as Strobridge everywhere a reported number is
   produced; constant kg/W kept only as an analytic limit (D1, WP1).
 - Fair closed-tank trade with three designs — PASSIVE / PARTIAL / ZBO (D2, WP2).
+- Interactive Streamlit app, first pass (WP3); controller-mass, strut scaling and
+  foam layer (WP5 partial).
+
+**Complete (Phase 3, Dec 2026 — plan and gates in PHASE3.md):**
+- Parameter register as a typed, sourced-or-ranged view (`register.py`), with the
+  Gate C publication check (`gate.py`) that blocks a clean build while any t*
+  driver is `provisional` without a range or the tree is dirty.
+- t* sensitivity band — one-at-a-time and Monte Carlo (`sensitivity.py`).
+- Validation loader and MLI-flux / self-pressurisation bracket (`validation.py`,
+  `bracket.py`); `test_boiloff_published` still skipped until MHTB data is digitised.
 - Closed-tank crossover sweeps and the crossover map across radius, environment,
-  fill and vent pressure, under all three closures (WP4, WP7).
-- Interactive Streamlit app (WP3, WP8), sourced register with t* as a band (WP5),
-  validation against MHTB / self-pressurisation data (WP6).
-- Step 8 (2-D L2 port, WP10); `test_boiloff_published` un-skipped (WP6).
+  fill and vent pressure, under all three closures (`trade.crossover_band`, the
+  in-memory map in `make_figures`).
+- Streamlit app expanded to multi-page Case Explorer (`app/pages`, `app/components`).
+- 2-D axisymmetric wall-conduction solver ported to L2 (`l2_wall.solve_conduction_2d`,
+  WP9); the lumped wall resistance confirmed negligible vs one MLI sub-blanket.
+- Third written report scaffolded in `report3/`, driven by `make_figures.py`.
+- **159 tests pass, 1 skipped** under CoolProp.
+
+**Owner-gated before Report 3 publishes (not code tasks):** source or range the
+five provisional t* drivers; supply the validation datasets (Gates B/C); build the
+PDF/Word from `report3/`; wire the regenerated numbers into the chapter prose.
 
 **Deferred to spring:** two-phase CFD dataset and trained surrogate; modified
 Lockheed MLI correlation; view factors and attitude dependence; thermodynamic
 vent system.
-
-**December target:** complete tool released, first crossover map produced, both
-ullage bounds implemented and their effect on the crossover measured.
 
 ---
 

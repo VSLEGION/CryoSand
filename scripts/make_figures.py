@@ -1,13 +1,29 @@
-"""Preliminary results for the Fall 2026 first written report.
+"""Report 3 outputs: every figure, table and result macro, from a committed tree.
 
-Requires CoolProp: every fluid property in the report is regenerated from it.
-    pip install -r requirements.txt && python scripts/make_figures.py
-Writes report/figures/*, report/results.json and report/results_macros.tex.
+Requires CoolProp: every fluid property is regenerated from it.
+    pip install -r requirements.txt
+    git commit ...                              # Gate C: the tree must be clean
+    python scripts/make_figures.py              # -> report3/figures, results_macros.tex, gen_*.tex
+    python scripts/make_figures.py --draft      # watermarked, allowed on a dirty/unsourced tree
+
+The single entry point that regenerates everything Report 3 quotes (PHASE3.md
+WP8): the Phase 1/2 figures whose numbers changed (cooler asymmetry, mass vs
+duration, hold-time band, architecture schematics) and the Phase 3 additions
+(crossover band table, controller/wall-penalty effect, sensitivity band,
+Plachta & Kittel benchmark, crossover map + difference map, and the validation
+bracket/MHTB figures when the owner has supplied data).
+
+Gate C (PHASE3.md): report outputs are refused when the git tree is dirty or a
+t*-driving parameter is still provisional without a range, unless --draft adds a
+watermark. The rule itself lives in cryosand.gate so a test shares it.
 """
 from __future__ import annotations
 
+import argparse
+import importlib.util
 import json
 import math
+import subprocess
 import sys
 from pathlib import Path
 
@@ -16,31 +32,86 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cryosand.core import constants as C  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from cryosand import bracket as BR  # noqa: E402
+from cryosand import gate  # noqa: E402
+from cryosand import register as REG  # noqa: E402
 from cryosand import scenario as S  # noqa: E402
+from cryosand import sensitivity as SENS  # noqa: E402
+from cryosand import validation as VAL  # noqa: E402
+from cryosand.core import constants as C  # noqa: E402
 from cryosand.core import properties as props  # noqa: E402
 from cryosand.core.types import Design, UllageClosure  # noqa: E402
-from cryosand.layers import l0_environment as L0  # noqa: E402
-from cryosand.layers import l1_insulation as L1  # noqa: E402,F401
 from cryosand.layers import l2_wall as L2  # noqa: E402
 from cryosand.layers import l3_ullage as L3  # noqa: E402
 from cryosand.layers import l4_cooling as L4  # noqa: E402
-from cryosand.trade import TradeCase, best_passive, best_zbo, t_crossover, Q_leak  # noqa: E402
+from cryosand.layers import l5_closure as L5  # noqa: E402
+from cryosand.model import (ClosedTankSpec, LiquidFullError, anchor_provider,  # noqa: E402
+                            stored_energy, warm_zone_initial)
+from cryosand.trade import (Q_leak, SweepCell, TradeCase, best_design, best_passive,  # noqa: E402
+                            best_zbo, crossover_band, sweep, t_crossover, zbo_mass)
 
-OUT = Path(__file__).resolve().parents[1] / "report" / "figures"
-OUT.mkdir(parents=True, exist_ok=True)
-DAY = C.SECONDS_PER_DAY
-P0 = 101325.0
-
-# ------------------------------------------------------------- parameters ---
-# Every value comes from data/parameters.yaml via cryosand.scenario.
-if not props.coolprop_available():
-    sys.exit("CoolProp is required: pip install -r requirements.txt")
-PAR = S.load_params()
-P0 = PAR.P_storage
+UC = UllageClosure
+FAIR = (Design.PARTIAL, Design.ZBO)
+REP1 = (Design.ZBO,)
 FLUIDS = ["Hydrogen", "Methane", "Oxygen"]
 LABEL = {"Hydrogen": "LH$_2$", "Methane": "LCH$_4$", "Oxygen": "LO$_2$"}
+SHORT = {"Hydrogen": "LH2", "Methane": "LCH4", "Oxygen": "LO2"}
+TAG = {"Hydrogen": "H", "Methane": "M", "Oxygen": "O"}
+DAY = C.SECONDS_PER_DAY
+KG_LB = 2.2046226218          # kg -> lb, for the US secondary axes (figure standard)
+
+
+# ============================================================= Gate C ======
+def git_dirty() -> bool:
+    """True if the working tree has uncommitted changes (or git can't be read,
+    which we treat as dirty so a broken check never silently 'publishes')."""
+    try:
+        r = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT,
+                           capture_output=True, text=True)
+        return r.returncode != 0 or bool(r.stdout.strip())
+    except OSError:
+        return True
+
+
+def parse_args(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--report-dir", default="report3",
+                    help="where to write figures/, results.json, results_macros.tex, gen_*.tex "
+                         "(default report3)")
+    ap.add_argument("--register", default=None, help="parameter register YAML (default the repo's)")
+    ap.add_argument("--draft", action="store_true",
+                    help="write watermarked outputs even if Gate C is not satisfied")
+    ap.add_argument("--band-grid", type=int, default=48,
+                    help="log-spaced durations for the band scans (default 48)")
+    return ap.parse_args(argv)
+
+
+# ============================================================= setup ========
+ARGS = parse_args()
+if not props.coolprop_available():
+    sys.exit("CoolProp is required: pip install -r requirements.txt")
+
+PAR = S.load_params(ARGS.register)
+ENTRIES = REG.load_register(ARGS.register)
+PROBLEMS = gate.gate_c_problems(git_dirty(), ENTRIES)
+DRAFT = bool(ARGS.draft)
+if PROBLEMS and not DRAFT:
+    sys.exit("Gate C: refusing to write Report 3 outputs (PHASE3.md WP8):\n  - "
+             + "\n  - ".join(PROBLEMS)
+             + "\nCommit the tree and source/range the parameters above, or pass --draft "
+               "to write watermarked outputs.")
+if PROBLEMS:
+    print("Gate C NOT satisfied; writing DRAFT (watermarked) outputs:\n  - " + "\n  - ".join(PROBLEMS))
+WATERMARK = "DRAFT" if DRAFT else ""
+
+REPORT_DIR = ROOT / ARGS.report_dir
+OUT = REPORT_DIR / "figures"
+OUT.mkdir(parents=True, exist_ok=True)
+
+P0 = PAR.P_storage
 SRC = "CoolProp"
 SAT = {f: S.saturated(f, PAR) for f in FLUIDS}
 ETA = PAR.eta_carnot
@@ -63,8 +134,8 @@ def geom(r):
     return g.volume, g.surface_area
 
 
-def case(fluid, T_s, r):
-    return S.trade_case(PAR, fluid, T_s, r)
+def case(fluid, T_s, r, **kw):
+    return S.trade_case(PAR, fluid, T_s, r, **kw)
 
 
 # ----------------------------------------------------------------- style ---
@@ -79,12 +150,23 @@ plt.rcParams.update({"font.family": "serif", "font.size": 9, "axes.edgecolor": I
 
 def save(fig, name):
     fig.tight_layout()
+    if WATERMARK:
+        fig.text(0.5, 0.5, WATERMARK, fontsize=60, color="0.82", ha="center", va="center",
+                 rotation=28, alpha=0.5, zorder=1000)
     fig.savefig(OUT / f"{name}.pdf")
     fig.savefig(OUT / f"{name}.png")
     plt.close(fig)
 
 
-results = {"property_source": SRC}
+def add_lb_axis(ax):
+    """US secondary mass axis [lb] opposite the SI [kg] axis (figure standard)."""
+    sec = ax.secondary_yaxis("right", functions=(lambda kg: kg * KG_LB, lambda lb: lb / KG_LB))
+    sec.set_ylabel("[lb]")
+    return sec
+
+
+results = {"property_source": SRC, "gate": {"git_dirty": git_dirty(), "draft": DRAFT,
+                                            "problems": PROBLEMS}}
 
 # ======================================================= L0 environments ===
 ENV, F_leo = env_presets()
@@ -119,31 +201,31 @@ days = np.logspace(0, 3.3, 200)
 fig, ax = plt.subplots(1, 2, figsize=(6.5, 2.7), sharey=False)
 for a, f in zip(ax, ["Hydrogen", "Oxygen"]):
     c = case(f, T_leo, r0)
-    mp = [best_passive(c, d * DAY, UllageClosure.VENTED, 0.0)[0] for d in days]
+    mp = [best_passive(c, d * DAY, UC.VENTED, 0.0)[0] for d in days]
     mz, nz = best_zbo(c)
-    ts = t_crossover(c, UllageClosure.VENTED, 0.0, (Design.ZBO,)) / DAY
+    ts = t_crossover(c, UC.VENTED, 0.0, (Design.ZBO,)) / DAY
     a.loglog(days, mp, color=COL[f], label="Passive (vented), best $n$")
     a.axhline(mz, color=INK2, ls="--", lw=1.2, label="ZBO, best $n$")
     a.plot(ts, mz, "o", ms=7, color=COL[f], mec="white", mew=1.2, zorder=5)
     a.annotate(f"$t^*$ = {ts:.0f} d" if ts >= 10 else f"$t^*$ = {ts:.1f} d", (ts, mz),
                xytext=(8, -14), textcoords="offset points", color=INK)
     a.set_ylim(bottom=0.55 * min(mp))
-    a.set(title=f"{LABEL[f]}, LEO, $r$ = {r0:.0f} m", xlabel="Mission duration [days]",
-          ylabel="Mass penalty [kg]")
+    a.set(xlabel="Mission duration [days]", ylabel="Mass penalty [kg]")
+    add_lb_axis(a)
     V, A = geom(r0)
     results.setdefault("fig2", {})[f] = dict(t_star_days=ts, m_zbo=mz, n_zbo=nz, V=V, A=A,
                                              Q_leak_n1=Q_leak(c, 1), Q_leak_nzbo=Q_leak(c, nz))
 ax[0].legend(loc="upper left", fontsize=7.5)
 save(fig, "fig2_mass_vs_duration")
 
-# ================================================ Fig 3: crossover map ===
+# ================================================ Fig 3: crossover map (lines) ===
 radii = np.linspace(0.75, 5.0, 18)
 fig, ax = plt.subplots(figsize=(6.5, 3.0))
 styles = {"LEO 400 km": "-", "Deep space, 1 AU": "--", "Mars transfer, 1.52 AU": ":"}
 cmap = {}
 for f in FLUIDS:
     for e, ls in styles.items():
-        ts = [t_crossover(case(f, ENV[e]["T_s"], r), UllageClosure.VENTED, 0.0, (Design.ZBO,)) / DAY
+        ts = [t_crossover(case(f, ENV[e]["T_s"], r), UC.VENTED, 0.0, (Design.ZBO,)) / DAY
               for r in radii]
         ax.semilogy(radii, ts, ls, color=COL[f])
         cmap[f"{f} | {e}"] = dict(zip([round(r, 3) for r in radii], ts))
@@ -158,12 +240,7 @@ save(fig, "fig3_crossover_map")
 results["crossover_map_days"] = cmap
 
 # ===================== Fig 4: closed-tank hold-time band ===================
-# Exact closures (model.stored_energy). Surface bound = two-zone form: the
-# interface layer m_surf plus the ullage vapour absorb Q; the rest of the
-# liquid is inert. m_surf/m_liquid = 1 is the homogeneous bound exactly.
 from scipy.optimize import brentq  # noqa: E402
-
-from cryosand.model import ClosedTankSpec, stored_energy, warm_zone_initial  # noqa: E402
 
 fig, ax = plt.subplots(figsize=(6.5, 2.8))
 frac = np.logspace(-4, 0, 121)
@@ -171,23 +248,20 @@ hold = {}
 for f in ["Hydrogen", "Oxygen"]:
     s = SAT[f]
     c = case(f, T_leo, r0)
-    _, n_p = best_passive(c, results["fig2"][f]["t_star_days"] * DAY, UllageClosure.VENTED, 0.0)
+    _, n_p = best_passive(c, results["fig2"][f]["t_star_days"] * DAY, UC.VENTED, 0.0)
     Q = Q_leak(c, n_p)
     V, A = geom(r0)
     g = S.tank(PAR, r0)
     m = s["rho_l"] * FILL * V
-    E_of = lambda x, f=f, g=g: stored_energy(UllageClosure.SURFACE, f, g, P0,  # noqa: E731
+    E_of = lambda x, f=f, g=g: stored_energy(UC.SURFACE, f, g, P0,  # noqa: E731
                                              ClosedTankSpec(P_MAX, min(x, 1.0)))
-    E_h = stored_energy(UllageClosure.HOMOGENEOUS, f, g, P0, ClosedTankSpec(P_MAX))
+    E_h = stored_energy(UC.HOMOGENEOUS, f, g, P0, ClosedTankSpec(P_MAX))
     E_s = np.array([E_of(x) for x in frac])
     t_h = E_s / Q / DAY
-    # warm zone dries out (all layer liquid evaporates before P_max) below f_dry
     rho_v_max = props.rho_v_sat(f, P_MAX)
-    dry = np.array([warm_zone_initial(UllageClosure.SURFACE, f, g, P0,
+    dry = np.array([warm_zone_initial(UC.SURFACE, f, g, P0,
                                       ClosedTankSpec(P_MAX, x))[1] < rho_v_max for x in frac])
     f_dry = float(frac[dry].max()) if dry.any() else 0.0
-    # conduction anchor: the layer mass a stagnant conduction layer reaches by
-    # the time it has absorbed its own stored energy, E(m_cond(t)) = Q t
     cp, k = props.cp_l_sat(f, s["T_sat"]), props.k_l_sat(f, P0)
     alpha = k / (s["rho_l"] * cp)
     A_int = math.pi * r0**2
@@ -221,26 +295,359 @@ ax.set(xlabel="Interface-layer mass fraction $m_{surf}/m_{liquid}$",
 save(fig, "fig4_hold_time_band")
 results["hold_time"] = hold
 
-# ======================= closed-tank crossover shift (Table 3) ===============
+# ======================= closed-tank crossover shift (Report 1 definition) ===
 shift = {}
 for f in ["Hydrogen", "Oxygen"]:
     h = hold[f]
     c = case(f, T_leo, r0)
-    row = {"vented": t_crossover(c, UllageClosure.VENTED, 0.0, (Design.ZBO,)) / DAY}
-    for lab, cl, E in [("s3", UllageClosure.SURFACE, h["E_surf_1e3"]),
-                       ("cond", UllageClosure.SURFACE, h["E_cond"]),
-                       ("hom", UllageClosure.HOMOGENEOUS, h["E_hom"])]:
+    row = {"vented": t_crossover(c, UC.VENTED, 0.0, (Design.ZBO,)) / DAY}
+    for lab, cl, E in [("s3", UC.SURFACE, h["E_surf_1e3"]),
+                       ("cond", UC.SURFACE, h["E_cond"]),
+                       ("hom", UC.HOMOGENEOUS, h["E_hom"])]:
         row[lab] = t_crossover(c, cl, E, (Design.ZBO,)) / DAY
     shift[f] = row
 results["closed_crossover_days"] = shift
 
-# ============================================ scalars for the report text ===
+# ======================================================================= ===
+# ======================  PHASE 3 OUTPUTS (Report 3)  =================== ===
+# ======================================================================= ===
+BAND_GRID = np.geomspace(1.0 * DAY, 3000.0 * DAY, ARGS.band_grid)
+
+
+def closed_E(fluid, g, p_vent):
+    """E_store per closure for a closed tank: a float for HOMOGENEOUS, the
+    per-design conduction-anchor provider for SURFACE, 0 for VENTED. Closures
+    whose stored energy is undefined (liquid-full) map to None."""
+    E = {UC.VENTED: 0.0}
+    try:
+        E[UC.HOMOGENEOUS] = L5.usable_energy(
+            stored_energy(UC.HOMOGENEOUS, fluid, g, P0, ClosedTankSpec(p_vent)), 0.0)
+    except LiquidFullError:
+        E[UC.HOMOGENEOUS] = None
+    try:
+        E[UC.SURFACE] = anchor_provider(fluid, g, P0, p_vent, 0.0)
+    except (LiquidFullError, ValueError):
+        E[UC.SURFACE] = None
+    return E
+
+
+def band_days(b):
+    """(first, last) band edges in days, or None if the band is undefined."""
+    if b.first_s is None:
+        return None
+    return b.first_s / DAY, b.last_s / DAY
+
+
+def band_cell(b):
+    """Human-readable band cell: 'a-b d', 'a d' (single), or a status word."""
+    bd = band_days(b)
+    if bd is None:
+        return {"single": "active at 0", "band": "-", "active_from_start": "active at 0",
+                "passive_throughout": "never", "closed_never_pays": "never"}.get(b.status, b.status)
+    a, z = bd
+    return f"{a:.0f} d" if abs(a - z) < 0.5 else f"{a:.0f}--{z:.0f} d"
+
+
+# --------------- Fair-trade band table: propellant x closure x definition ---
+# Baseline (r = 2 m, LEO). Both closure bounds and both crossover definitions are
+# first-class (PHASE3.md). The conduction anchor is solved per design (D1).
+fair = {}
+g0 = S.tank(PAR, r0)
+for f in FLUIDS:
+    c = case(f, T_leo, r0)
+    E = closed_E(f, g0, P_MAX)
+    fair[f] = {}
+    for clo in (UC.VENTED, UC.SURFACE, UC.HOMOGENEOUS):
+        fair[f][clo.name.lower()] = {}
+        for defn, active in (("fair", FAIR), ("report1", REP1)):
+            if clo is not UC.VENTED and E[clo] is None:
+                fair[f][clo.name.lower()][defn] = dict(status="liquid_full", cell="liquid-full")
+                continue
+            b = crossover_band(c, clo, active, E[clo], BAND_GRID)
+            bd = band_days(b)
+            fair[f][clo.name.lower()][defn] = dict(
+                status=b.status, first_days=(bd[0] if bd else None),
+                last_days=(bd[1] if bd else None), cell=band_cell(b),
+                optimizer_at_edge=b.optimizer_at_edge)
+results["fair_trade"] = fair
+
+# --------------- Fig 5: mass saved by a cooler vs duration, with band -------
+# The closed-tank crossover is a band (whole sub-blankets): the lighter design can
+# alternate over a range of durations (PHASE3.md D2). Homogeneous (slow) bound.
+daysf = np.geomspace(1.0, 3000.0, 240)
+fig, axs = plt.subplots(1, 2, figsize=(6.5, 2.9))
+for a, f in zip(axs, ["Hydrogen", "Oxygen"]):
+    c = case(f, T_leo, r0)
+    E = closed_E(f, g0, P_MAX)[UC.HOMOGENEOUS]
+    margin = []
+    for d in daysf:
+        t = d * DAY
+        mp = best_design(c, t, UC.HOMOGENEOUS, Design.PASSIVE, E)[0]
+        ma = min(best_design(c, t, UC.HOMOGENEOUS, dz, E)[0] for dz in FAIR)
+        margin.append(mp - ma)
+    b = crossover_band(c, UC.HOMOGENEOUS, FAIR, E, BAND_GRID)
+    bd = band_days(b)
+    if bd:
+        a.axvspan(bd[0], bd[1], color="0.90", lw=0, zorder=0)
+    a.axhline(0, color="0.35", lw=0.8)
+    a.plot(daysf, margin, color=COL[f], lw=1.6, zorder=2)
+    a.set_xscale("log")
+    a.set(xlabel="Mission duration [days]", ylabel="Mass saved by a cooler [kg]",
+          title=f"{LABEL[f]} (closed, homogeneous bound)")
+    add_lb_axis(a)
+    if bd:
+        a.annotate(f"band {bd[0]:.0f}--{bd[1]:.0f} d", (math.sqrt(bd[0] * bd[1]), 0),
+                   xytext=(0, 12), textcoords="offset points", ha="center", color="0.25",
+                   fontsize=7.5)
+save(fig, "fig5_mass_saved_band")
+
+# --------------- Controller mass and wall-penalty effect (table) ------------
+# Both options default OFF (Report 2 baseline). The table shows what turning each
+# on does to the baseline mass, with the provisional register values. The
+# controller factor used is the high end of the register's provisional range.
+cf_entry = ENTRIES.get("cryocooler.controller_factor")
+cf_on = cf_entry.high if (cf_entry and cf_entry.has_range) else 1.4
+options = {}
+for f in ["Hydrogen", "Oxygen"]:
+    c0 = case(f, T_leo, r0)
+    c_cf = case(f, T_leo, r0, controller_factor=cf_on)
+    mz0, _ = best_zbo(c0)
+    mz_cf = min(zbo_mass(c_cf, n) for n in range(1, c_cf.n_max + 1))
+    c_wall = case(f, T_leo, r0, wall_penalty=True, p_vent=P_MAX)
+    options[f] = dict(m_zbo=mz0, m_zbo_controller=mz_cf,
+                      controller_factor=cf_on, controller_delta=mz_cf - mz0,
+                      wall_penalty_kg=c_wall.wall_penalty)
+results["options"] = options
+
+# --------------- Sensitivity band (baseline LH2, homogeneous, fair) ---------
+sens = None
+try:
+    f = "Hydrogen"
+    c = case(f, T_leo, r0)
+    E = closed_E(f, g0, P_MAX)[UC.HOMOGENEOUS]
+    knobs = SENS.build_knobs(ENTRIES, c, f, PAR.foam_k)
+    sens = SENS.sensitivity(c, UC.HOMOGENEOUS, FAIR, E, knobs, BAND_GRID, n_mc=200, seed=0)
+    results["sensitivity"] = dict(
+        fluid=f,
+        base=dict(first_days=(sens["base"].first_s / DAY if sens["base"].first_s else None),
+                  last_days=(sens["base"].last_s / DAY if sens["base"].last_s else None),
+                  status=sens["base"].status),
+        monte_carlo={k: (v / DAY if isinstance(v, float) and v == v and v > 1e4 else v)
+                     for k, v in sens["monte_carlo"].items()},
+        knobs=[dict(name=r["name"], low=r["low"], high=r["high"], base=r["base"],
+                    first_low_days=(r["first_low_s"] / DAY if r["first_low_s"] else None),
+                    first_high_days=(r["first_high_s"] / DAY if r["first_high_s"] else None),
+                    status_low=r["status_low"], status_high=r["status_high"])
+               for r in sens["one_at_a_time"]])
+    # tornado: span of first-edge t* as each knob moves low->high
+    oat = results["sensitivity"]["knobs"]
+    def _span(r):
+        vals = [x for x in (r["first_low_days"], r["first_high_days"]) if x is not None]
+        return (min(vals), max(vals)) if len(vals) == 2 else None
+    bars = [(r["name"].split(".")[-1], _span(r)) for r in oat if _span(r)]
+    if bars:
+        base_days = results["sensitivity"]["base"]["first_days"] or 0.0
+        fig, a = plt.subplots(figsize=(6.5, 0.45 * len(bars) + 1.1))
+        for i, (nm, (lo, hi)) in enumerate(sorted(bars, key=lambda b: b[1][1] - b[1][0])):
+            a.barh(i, hi - lo, left=lo, height=0.6, color="#9cc0ec", edgecolor=INK2)
+            a.text(hi, i, f" {lo:.0f}-{hi:.0f}", va="center", fontsize=7.5, color=INK)
+        a.set_yticks(range(len(bars)),
+                     [nm for nm, _ in sorted(bars, key=lambda b: b[1][1] - b[1][0])])
+        a.axvline(base_days, color=INK, lw=1.0, ls="--")
+        a.set(xlabel="First crossover edge $t^*$ [days]  (dashed = baseline)")
+        a.grid(axis="y", visible=False)
+        save(fig, "fig6_sensitivity")
+except Exception as exc:  # noqa: BLE001  (sensitivity is reported either way)
+    print("WARNING: sensitivity figure skipped:", exc)
+
+# --------------- Plachta & Kittel (2003) benchmark --------------------------
+bench = None
+if PAR.pk2003:
+    ref = PAR.pk2003.get("reference_days", {})
+    bench = {}
+    for f in FLUIDS:
+        c_pk = S.pk2003_case(PAR, f)
+        ours = t_crossover(c_pk, UC.VENTED, 0.0, (Design.ZBO,)) / DAY
+        rd = float(ref.get(f)) if ref.get(f) is not None else None
+        bench[f] = dict(ours_days=ours, reference_days=rd,
+                        ratio=(ours / rd if rd else None))
+    results["benchmark"] = bench
+    fig, a = plt.subplots(figsize=(6.5, 2.8))
+    x = np.arange(len(FLUIDS))
+    a.bar(x - 0.19, [bench[f]["ours_days"] for f in FLUIDS], 0.36, color="#9cc0ec",
+          edgecolor=INK2, label="CryoSand vented $t^*$")
+    a.bar(x + 0.19, [bench[f]["reference_days"] or 0 for f in FLUIDS], 0.36, color="0.75",
+          edgecolor=INK2, label="P\\&K reported (provisional)")
+    a.set_yscale("log")
+    a.set_xticks(x, [LABEL[f] for f in FLUIDS])
+    a.set(ylabel="Hold / crossover [days]")
+    a.legend(fontsize=7.5)
+    save(fig, "fig7_benchmark")
+
+# --------------- Crossover map + difference map (PHASE3.md WP6) -------------
+MAP_RADII = [1.0, 2.0, 4.0]
+MAP_ENVS = list(PAR.environments)                       # register order
+CLOSURE_ORDER = [UC.VENTED, UC.SURFACE, UC.HOMOGENEOUS]
+try:
+    cells = []
+    for f in FLUIDS:
+        for r in MAP_RADII:
+            g = S.tank(PAR, r, FILL)
+            E = closed_E(f, g, P_MAX)
+            lf = {clo: (clo is not UC.VENTED and E[clo] is None) for clo in CLOSURE_ORDER}
+            for en in MAP_ENVS:
+                e = S.environment(PAR, en)
+                labels = dict(propellant=SHORT[f], env=en, radius=r, fill=FILL,
+                              p_vent_bar=round(P_MAX / 1e5, 3))
+                try:
+                    c = case(f, e["T_s"], r, p_vent=P_MAX,
+                             q_rad_env=S.radiator_environment_flux(PAR, en))
+                    cells.append(SweepCell(labels, c, E, lf))
+                except ValueError:
+                    cells.append(SweepCell(labels, None, {}, {}, radiator_cannot_reject=True))
+    df = sweep(cells, tuple(CLOSURE_ORDER), {"fair": FAIR, "report1": REP1}, BAND_GRID, tol_kg=1.0)
+    results["crossover_map_rows"] = int(len(df))
+    dmap = df[(df["definition"] == "fair")]
+
+    def grid_vals(dp, clo):
+        val = np.full((len(MAP_RADII), len(MAP_ENVS)), np.nan)
+        note = [["" for _ in MAP_ENVS] for _ in MAP_RADII]
+        for i, r in enumerate(MAP_RADII):
+            for j, en in enumerate(MAP_ENVS):
+                cell = dp[(dp["closure"] == clo) & (dp["radius"] == r) & (dp["env"] == en)]
+                if cell.empty:
+                    continue
+                row = cell.iloc[0]
+                st = row["status"]
+                if st in ("liquid_full", "radiator_cannot_reject"):
+                    note[i][j] = st.replace("_", "\n")
+                    continue
+                a_, z_ = row.get("first_days"), row.get("last_days")
+                if a_ is None or (isinstance(a_, float) and not np.isfinite(a_)):
+                    note[i][j] = "passive\nalways" if st in ("passive_throughout",
+                                                             "closed_never_pays") else st
+                    continue
+                val[i, j] = a_
+                note[i][j] = f"{a_:.0f} d" if abs(a_ - z_) < 0.5 else f"{a_:.0f}-\n{z_:.0f}"
+        return val, note
+
+    finite = dmap["first_days"].to_numpy(dtype=float)
+    vmax = float(np.nanpercentile(finite[np.isfinite(finite)], 95)) if np.isfinite(finite).any() else 1.0
+    ncol = len(CLOSURE_ORDER) + 1
+    fig, axes = plt.subplots(len(FLUIDS), ncol, figsize=(2.4 * ncol, 2.3 * len(FLUIDS)),
+                             squeeze=False)
+    im = None
+    for pi, f in enumerate(FLUIDS):
+        dp = dmap[dmap["propellant"] == SHORT[f]]
+        gvals = {}
+        for ci, clo in enumerate(CLOSURE_ORDER):
+            val, note = grid_vals(dp, clo.name.lower())
+            gvals[clo] = val
+            ax = axes[pi][ci]
+            im = ax.imshow(np.ma.masked_invalid(val), origin="lower", aspect="auto",
+                           cmap="viridis", vmin=0, vmax=vmax)
+            ax.set_facecolor("0.8")
+            ax.set_xticks(range(len(MAP_ENVS)), [en for en in MAP_ENVS], fontsize=7, rotation=15)
+            ax.set_yticks(range(len(MAP_RADII)), [f"{r:g}" for r in MAP_RADII], fontsize=7)
+            if ci == 0:
+                ax.set_ylabel(f"{LABEL[f]}\nradius [m]", fontsize=8)
+            ax.set_title(clo.name.lower(), fontsize=8)
+            for i in range(len(MAP_RADII)):
+                for j in range(len(MAP_ENVS)):
+                    ax.text(j, i, note[i][j], ha="center", va="center", fontsize=6, color="black")
+        diff = gvals[UC.HOMOGENEOUS] - gvals[UC.SURFACE]
+        dmax = float(np.nanmax(np.abs(diff))) if np.isfinite(diff).any() else 1.0
+        axd = axes[pi][-1]
+        axd.imshow(np.ma.masked_invalid(diff), origin="lower", aspect="auto", cmap="coolwarm",
+                   vmin=-dmax, vmax=dmax)
+        axd.set_facecolor("0.8")
+        axd.set_xticks(range(len(MAP_ENVS)), [en for en in MAP_ENVS], fontsize=7, rotation=15)
+        axd.set_yticks(range(len(MAP_RADII)), [f"{r:g}" for r in MAP_RADII], fontsize=7)
+        axd.set_title("hom - surf [d]", fontsize=8)
+        for i in range(len(MAP_RADII)):
+            for j in range(len(MAP_ENVS)):
+                v = diff[i, j]
+                axd.text(j, i, "" if not np.isfinite(v) else f"{v:+.0f}", ha="center",
+                         va="center", fontsize=6)
+    if im is not None:
+        fig.colorbar(im, ax=axes[:, :-1].ravel().tolist(), fraction=0.02, pad=0.02,
+                     label="first crossover edge [days]")
+    save(fig, "fig8_crossover_map")
+except Exception as exc:  # noqa: BLE001
+    print("WARNING: crossover map skipped:", exc)
+    results["crossover_map_rows"] = 0
+
+# --------------- Validation: bracket + MHTB (Gate B; data from the owner) ---
+press = VAL.list_datasets("pressure")
+flux = VAL.list_datasets("flux")
+boil = VAL.list_datasets("boiloff")
+results["validation"] = dict(pressure=press, flux=flux, boiloff=boil)
+if not (press or flux or boil):
+    fig, a = plt.subplots(figsize=(6.5, 2.2))
+    a.axis("off")
+    a.text(0.5, 0.5, "No validation datasets supplied yet (Gate B open).\n"
+           "Digitize Aydelott / Lin / Van Dresar pressure histories and the MHTB\n"
+           "heat-flux and boil-off data into data/validation/ to populate these figures.",
+           ha="center", va="center", fontsize=10, color=INK2)
+    save(fig, "fig9_validation_pending")
+    results["validation"]["status"] = "no data (Gate B open)"
+else:
+    results["validation"]["status"] = "data present"
+    # Bracket plots for each pressure dataset
+    for name in press:
+        try:
+            ds = VAL.load_dataset(name)
+            chk = BR.check_dataset(ds)
+            t = np.array(ds.points["time_s"]) / DAY
+            P = np.array(ds.points["P_Pa"]) / 1e5
+            fb = BR.f_band(ds, chk["f_min"], 5, chk["P_max_Pa"])
+            slow, two_zone, _ = BR.bounds(ds, np.array(ds.points["time_s"]), fb, chk["P_max_Pa"])
+            fig, a = plt.subplots(figsize=(6.5, 3.0))
+            a.plot(t, np.array(slow) / 1e5, color="#2a78d6", label="slow (homogeneous)")
+            fast = two_zone[fb[0]]
+            if fast is not None:
+                a.plot(t, np.array(fast) / 1e5, color="#eb6834", label="fast (thin layer)")
+            a.plot(t, P, "ko", ms=4, label=f"data: {ds.citation}")
+            a.set(xlabel="Time [days]", ylabel="Pressure [bar]")
+            a.legend(fontsize=7.5)
+            save(fig, f"fig_bracket_{name}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"WARNING: bracket figure for {name} skipped:", exc)
+    results["validation"]["mhtb_flux"] = {}
+    for name in flux:
+        try:
+            ds = VAL.load_dataset(name)
+            gap = VAL.mli_flux_gap(ds)
+            results["validation"]["mhtb_flux"][name] = dict(trend_miss=gap["trend_miss"],
+                                                            k_eff_fit=gap["k_eff_fit"])
+            fig, a = plt.subplots(figsize=(6.5, 3.0))
+            Tw = [p["T_warm_K"] for p in gap["points"]]
+            a.plot(Tw, [p["flux_measured"] for p in gap["points"]], "ko", label="measured")
+            a.plot(Tw, [p["flux_const_keff"] for p in gap["points"]], "-", color="#2a78d6",
+                   label="constant $k_{eff}$ fit")
+            a.set(xlabel="Warm-boundary temperature [K]", ylabel="MLI boundary flux [W/m$^2$]")
+            a.legend(fontsize=7.5)
+            save(fig, f"fig_mhtb_flux_{name}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"WARNING: MHTB flux figure for {name} skipped:", exc)
+
+# --------------- architecture / heat-path / closures schematics -------------
+try:
+    spec = importlib.util.spec_from_file_location("make_schematics", ROOT / "scripts" / "make_schematics.py")
+    sch = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sch)
+    sch.build(OUT)
+except Exception as exc:  # noqa: BLE001
+    print("WARNING: schematics skipped:", exc)
+
+# ================================================ scalars for the report ===
 V, A = geom(r0)
 R_b1 = BLANKET_T / (K_EFF * A)
 results["wall"] = dict(R_wall=L2.R_wall_plane(T_WALL, K_WALL, A), R_blanket_1=R_b1,
                        ratio=L2.R_wall_plane(T_WALL, K_WALL, A) / R_b1)
 results["baseline"] = dict(r=r0, V=V, A=A, T_leo=T_leo)
-(OUT.parent / "results.json").write_text(json.dumps(results, indent=2, default=float))
+(REPORT_DIR / "results.json").write_text(json.dumps(results, indent=2, default=float))
+
 
 # ---------------------------------- LaTeX macros: report numbers stay in sync
 def sci(x, d=1):
@@ -258,6 +665,8 @@ nz = {f: best_zbo(cz[f])[1] for f in FLUIDS}
 Qz = {f: Q_leak(cz[f], nz[f]) for f in FLUIDS}
 macros = {
     "PropSource": "computed with CoolProp",
+    "DraftStamp": "DRAFT" if DRAFT else "",
+    "GateStatus": ("clean, committed" if not PROBLEMS else f"DRAFT ({len(PROBLEMS)} open)"),
     "FLeo": f"{F_leo:.3f}",
     "qLeo": f"{E['LEO 400 km']['q_abs']:.0f}", "TsLeo": f"{E['LEO 400 km']['T_s']:.0f}",
     "qDeep": f"{E['Deep space, 1 AU']['q_abs']:.0f}", "TsDeep": f"{E['Deep space, 1 AU']['T_s']:.0f}",
@@ -292,8 +701,183 @@ for f, tag in [("Hydrogen", "H"), ("Oxygen", "O")]:
         f"tcv{tag}": g3(sh['vented']), f"tcs{tag}": g3(sh['s3']),
         f"tcc{tag}": g3(sh['cond']), f"tch{tag}": g3(sh['hom']),
     })
+
+# ---- Phase 3 macros: fair-trade headline, options, sensitivity, benchmark ---
+for f in FLUIDS:
+    tag = TAG[f]
+    hom = results["fair_trade"][f]["homogeneous"]
+    macros[f"xfair{tag}"] = hom["fair"]["cell"]
+    macros[f"xrepone{tag}"] = hom["report1"]["cell"]
+    macros[f"xvent{tag}"] = results["fair_trade"][f]["vented"]["fair"]["cell"]
+for f in ["Hydrogen", "Oxygen"]:
+    tag = TAG[f]
+    macros[f"mzctrl{tag}"] = f"{results['options'][f]['m_zbo_controller']:.0f}"
+    macros[f"wallpen{tag}"] = f"{results['options'][f]['wall_penalty_kg']:.0f}"
+macros["ctrlFactor"] = f"{cf_on:g}"
+if sens is not None:
+    mc = results["sensitivity"]["monte_carlo"]
+    sb = results["sensitivity"]["base"]
+    macros["sensBase"] = g3(sb["first_days"]) if sb["first_days"] else sb["status"]
+    macros["sensMClo"] = g3(mc["p05"]) if mc.get("p05") == mc.get("p05") else "--"
+    macros["sensMCmid"] = g3(mc["p50"]) if mc.get("p50") == mc.get("p50") else "--"
+    macros["sensMChi"] = g3(mc["p95"]) if mc.get("p95") == mc.get("p95") else "--"
+    macros["sensNfinite"] = f"{mc['n_finite']}"
+    macros["sensN"] = f"{mc['n']}"
+if bench is not None:
+    for f in FLUIDS:
+        tag = TAG[f]
+        macros[f"pkOurs{tag}"] = g3(bench[f]["ours_days"])
+        macros[f"pkRef{tag}"] = (f"{bench[f]['reference_days']:g}" if bench[f]["reference_days"]
+                                 else "--")
+        macros[f"pkRatio{tag}"] = (f"{bench[f]['ratio']:.1f}" if bench[f]["ratio"] else "--")
+macros["ValidationStatus"] = results["validation"]["status"]
+
 tex = "% AUTO-GENERATED by scripts/make_figures.py - do not edit by hand\n"
 tex += "".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in macros.items())
-(OUT.parent / "results_macros.tex").write_text(tex)
-print(tex)
-print(json.dumps(shift, indent=1))
+(REPORT_DIR / "results_macros.tex").write_text(tex)
+
+
+# ---------------------------------- generated LaTeX tables (data, not prose) -
+def _tex_escape(s: str) -> str:
+    return s.replace("_", "\\_").replace("%", "\\%")
+
+
+def write_fair_trade_table():
+    rows = []
+    for f in FLUIDS:
+        for clo in ("vented", "surface", "homogeneous"):
+            d = results["fair_trade"][f][clo]
+            rows.append(f"{LABEL[f]} & {clo} & {d['fair']['cell']} & {d['report1']['cell']} \\\\")
+    body = "\n".join(rows)
+    tex = ("% AUTO-GENERATED by scripts/make_figures.py\n"
+           "\\begin{table}[H]\n\\centering\n"
+           "\\caption{Passive/active crossover band at the baseline ($r=2$~m, LEO 400~km, "
+           "$P_{vent}=3$~bar), by propellant, ullage closure and definition. "
+           "``fair'' compares passive against the lighter of PARTIAL and ZBO; "
+           "``report-1'' against ZBO alone. Bands shown as first--last day.}\n"
+           "\\label{tab:fairtrade}\n"
+           "\\begin{tabular}{llcc}\n\\toprule\n"
+           "Propellant & Closure & Fair $t^*$ & Report-1 $t^*$ \\\\\n\\midrule\n"
+           f"{body}\n\\bottomrule\n\\end{{tabular}}\n\\end{{table}}\n")
+    (REPORT_DIR / "gen_fair_trade.tex").write_text(tex)
+
+
+def write_benchmark_table():
+    if bench is None:
+        return
+    rows = "\n".join(
+        f"{LABEL[f]} & {macros['pkOurs' + TAG[f]]} & {macros['pkRef' + TAG[f]]} & "
+        f"{macros['pkRatio' + TAG[f]]} \\\\" for f in FLUIDS)
+    tex = ("% AUTO-GENERATED by scripts/make_figures.py\n"
+           "\\begin{table}[H]\n\\centering\n"
+           "\\caption{Plachta \\& Kittel (2003) benchmark: CryoSand vented crossover $t^*$ beside "
+           "their reported hold times, under their assumptions (243~K MLI boundary, 273~K reject, "
+           "controller factor 1.4, $k_{eff}\\times1.8$). Reference values are provisional and must "
+           "be verified against the paper before citation.}\n"
+           "\\label{tab:benchmark}\n"
+           "\\begin{tabular}{lccc}\n\\toprule\n"
+           "Propellant & CryoSand $t^*$ [d] & P\\&K [d] & ratio \\\\\n\\midrule\n"
+           f"{rows}\n\\bottomrule\n\\end{{tabular}}\n\\end{{table}}\n")
+    (REPORT_DIR / "gen_benchmark.tex").write_text(tex)
+
+
+def write_sensitivity_table():
+    if sens is None:
+        return
+    rows = []
+    for r in results["sensitivity"]["knobs"]:
+        lo = f"{r['first_low_days']:.0f}" if r["first_low_days"] else r["status_low"]
+        hi = f"{r['first_high_days']:.0f}" if r["first_high_days"] else r["status_high"]
+        rows.append(f"{_tex_escape(r['name'])} & {r['low']:g} & {r['high']:g} & {lo} & {hi} \\\\")
+    body = "\n".join(rows)
+    tex = ("% AUTO-GENERATED by scripts/make_figures.py\n"
+           "\\begin{table}[H]\n\\centering\n"
+           "\\caption{One-at-a-time sensitivity of the baseline LH$_2$ crossover (homogeneous, fair) "
+           "to each un-sourced, ranged parameter, with the first crossover edge $t^*$ [days] at the "
+           "low and high end of its range. Baseline $t^*="
+           + (macros.get('sensBase', '--')) + "$~d; Monte Carlo band (N="
+           + macros.get('sensN', '--') + ") $t^*\\in["
+           + macros.get('sensMClo', '--') + ", " + macros.get('sensMChi', '--') + "]$~d.}\n"
+           "\\label{tab:sensitivity}\n"
+           "\\begin{tabular}{lcccc}\n\\toprule\n"
+           "Parameter & low & high & $t^*$(low) & $t^*$(high) \\\\\n\\midrule\n"
+           f"{body}\n\\bottomrule\n\\end{{tabular}}\n\\end{{table}}\n")
+    (REPORT_DIR / "gen_sensitivity.tex").write_text(tex)
+
+
+def write_register_appendix():
+    """Appendix C: the parameter register as a table (data, not prose). Shows
+    every numeric entry with its value, unit, range, provenance and note so the
+    reader can see exactly which numbers are sourced and which are provisional."""
+    rows = []
+    for name in sorted(ENTRIES):
+        e = ENTRIES[name]
+        rng = f"[{e.low:g}, {e.high:g}]" if e.has_range else "--"
+        val = f"{e.value:g}"
+        note = _tex_escape((e.source or e.note or "")[:60])
+        rows.append(f"{_tex_escape(name)} & {val} & {_tex_escape(e.unit) or '--'} & {rng} & "
+                    f"{e.status} & {note} \\\\")
+    body = "\n".join(rows)
+    tex = ("% AUTO-GENERATED by scripts/make_figures.py\n"
+           "\\chapter{Parameter Register}\\label{app:register}\n"
+           "% CHECK: this table is generated from data/parameters.yaml; source the "
+           "provisional rows (above all MLI $k_{eff}$, strut conductance, $\\eta$, specific "
+           "masses) before publication.\n"
+           "{\\footnotesize\n\\begin{longtable}{p{4.5cm}rlp{2.3cm}ll}\n"
+           "\\caption{Parameter register (SI units). Status is sourced, provisional or "
+           "assumption; a range is given for every provisional parameter that enters the "
+           "sensitivity band.}\\label{tab:register}\\\\\n\\toprule\n"
+           "Parameter & Value & Unit & Range & Status & Source / note \\\\\n\\midrule\n"
+           "\\endfirsthead\n\\toprule\nParameter & Value & Unit & Range & Status & "
+           "Source / note \\\\\n\\midrule\n\\endhead\n\\bottomrule\n\\endfoot\n"
+           f"{body}\n") + "\\end{longtable}}\n"
+    (REPORT_DIR / "appC_parameter_register.tex").write_text(tex)
+
+
+def write_testlist_appendix():
+    """Appendix D: the test suite as a table (data, not prose), collected from
+    pytest so it always matches the code the report is built against. Handles
+    both pytest output styles: node ids ('path::test') and the per-module summary
+    ('path: count'); parametrised tests make per-module counts the honest figure."""
+    import re as _re
+    counts: dict[str, int] = {}
+    try:
+        r = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q"],
+                           cwd=ROOT, capture_output=True, text=True)
+        lines = r.stdout.splitlines()
+    except OSError:
+        lines = []
+    node = {}
+    for ln in lines:
+        if "::" in ln:                                        # node-id style
+            path = ln.split("::", 1)[0].strip()
+            node[path] = node.get(path, 0) + 1
+        else:
+            m = _re.match(r"\s*(\S+\.py):\s*(\d+)\s*$", ln)   # 'path: count' summary
+            if m:
+                counts[m.group(1)] = int(m.group(2))
+    counts = counts or node
+    rows = "\n".join(f"{_tex_escape(p)} & {counts[p]} \\\\" for p in sorted(counts))
+    n = sum(counts.values())
+    body = (f"{rows}\n\\midrule\n\\textbf{{Total}} & \\textbf{{{n}}} \\\\"
+            if counts else "(pytest collection unavailable at build time) & -- \\\\")
+    tex = ("% AUTO-GENERATED by scripts/make_figures.py\n"
+           "\\chapter{Test List}\\label{app:tests}\n"
+           f"The suite has {n} tests, collected directly from the code this report is built "
+           "against. Analytic-limit and property-free tests guard the physics; the CoolProp "
+           "tests exercise the closed-tank pressure bounds and the published benchmarks.\n\n"
+           "\\begin{table}[H]\n\\centering\n"
+           "\\caption{Automated test suite by module (pytest collection).}\\label{tab:tests}\n"
+           "\\begin{tabular}{lr}\n\\toprule\nTest module & Tests \\\\\n\\midrule\n"
+           f"{body}\n\\bottomrule\n\\end{{tabular}}\n\\end{{table}}\n")
+    (REPORT_DIR / "appD_test_list.tex").write_text(tex)
+
+
+write_fair_trade_table()
+write_benchmark_table()
+write_sensitivity_table()
+write_register_appendix()
+write_testlist_appendix()
+
+print(f"Wrote {REPORT_DIR.name}/: {len(macros)} macros, results.json, figures/, gen_*.tex"
+      + ("  [DRAFT]" if DRAFT else "  [clean]"))

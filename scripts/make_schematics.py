@@ -170,8 +170,18 @@ def architecture():
     save(fig, "sch3_architecture")
 
 
-if __name__ == "__main__":
+def build(out_dir=None):
+    """Regenerate all schematics, optionally into `out_dir` (so make_figures.py
+    can drive them into a per-report figures directory)."""
+    global OUT
+    if out_dir is not None:
+        OUT = Path(out_dir)
+        OUT.mkdir(parents=True, exist_ok=True)
     heat_path()
     closures()
     architecture()
     print("schematics written to", OUT)
+
+
+if __name__ == "__main__":
+    build()

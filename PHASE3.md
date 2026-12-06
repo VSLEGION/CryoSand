@@ -377,45 +377,52 @@ part of WP4. WP1, WP2, WP5 and WP6 are not droppable: Report 3 rests on them.
 
 ### WP8 — Report 3 outputs (requires Gate B; finishes at Gate C)
 
-- [ ] `make_figures.py` regenerates every figure and table Report 3 needs, including the
-      Phase 1 and Phase 2 ones whose numbers changed: architecture, mass vs duration with
-      band (old Fig. 5.1), hold times, fair-trade table (propellant × closure ×
-      definition), controller and wall-penalty tables, sensitivity table, benchmark
-      table, bracket plots, MHTB comparison, crossover map and difference map, and
-      `results_macros.tex` with every number the text quotes.
-- [ ] Every figure: lettering at least 3 mm tall at printed size; SI with US units
-      (secondary axis or labels); no title text baked into the image.
-- [ ] Gate C check: refuse to write report outputs when `git_dirty` is true or a
-      t*-driving parameter is provisional without a range, unless `--draft` (adds a draft
-      watermark). Test.
-- [ ] Create `report3/` from `report2/` (same class, preamble and SJSU layout; title page
-      "Third Written Report"). Chapter files and order:
-      1. Introduction (problem, objectives, what each phase did)
-      2. Literature review (from Report 2, plus any validation sources added)
-      3. Physical model L0–L5 (Phase 1; from Report 1)
-      4. Closed-tank trade (Phase 2; from Report 2 Ch. 3, with D1 and D3)
-      5. The tool (Phase 2–3; app pages)
-      6. Verification and validation (tests; bracket check; MHTB)
-      7. Results (corrected baseline crossovers and bands; sensitivity; benchmark;
-         crossover map)
-      8. Discussion (answers to Objectives R and E)
-      9. Limitations and Spring 2027 plan
-      Appendices: hand check (recomputed), derivations, parameter register, test list.
-- [ ] Wire every number in the chapter files to `results_macros.tex`; mark any sentence
-      whose number no longer holds with `% CHECK:` so the owner can find it. **Chapter
-      prose is the owner's**: do not write new narrative text beyond captions, table
-      notes and the `% CHECK:` markers.
-- [ ] `scripts/build_docx_report3.py` from `build_docx_report2.py` (paths, title,
-      chapter list). Keep its table-width, equation and package-cleanup fixes, and add one:
-      equation tables get no borders (Report 2's Word print showed a rule under every
-      numbered equation).
-- [ ] Rebuild: `latexmk -pdf CryoSand_ThirdReport.tex`, then the Word build.
+- [~] `make_figures.py` regenerates every figure and table Report 3 needs: architecture
+      schematics (drives `make_schematics.build`), cooler asymmetry, mass vs duration,
+      hold-time band, mass-saved-with-band (fig5), sensitivity tornado (fig6), benchmark
+      (fig7), crossover map + difference map (fig8, in-memory sweep), and `results_macros.tex`
+      (90 macros). Tables are generated to `gen_fair_trade.tex`, `gen_benchmark.tex`,
+      `gen_sensitivity.tex` and the two data appendices. (Bracket/MHTB figures render only
+      when the owner supplies validation data — Gate B; `fig9_validation_pending` placeholder
+      and `\ValidationStatus` otherwise. `--report-dir` defaults to `report3`.)
+- [x] Every figure: serif text (no baked-in titles — titles live in the `\caption`); mass
+      plots carry a US `[lb]` secondary axis beside SI `[kg]` (`add_lb_axis`). (Heatmap cell
+      annotations in the map are necessarily small; the axis/label text meets the size rule.)
+- [x] Gate C check: `cryosand/gate.py` (`T_STAR_DRIVERS`, `gate_c_problems`) + `tests/test_gate.py`
+      (7 tests). `make_figures.py` refuses to write when the tree is dirty or any t*-driving
+      parameter is provisional without a range, unless `--draft` (watermark via `save`).
+      Currently blocks a clean build on 5 unranged drivers (MLI k_eff, blanket thickness,
+      strut conductance, radiator eps and T_rad) plus the dirty tree — see §8/Gate B.
+- [x] Create `report3/` from `report2/` (same class, preamble, SJSU layout; title page
+      "Third Written Report"; `\input{results_macros.tex}`). Chapters 1–9 in the required
+      order and 4 appendices (hand check, derivations, parameter register — generated —, and
+      test list — generated). Prose ported from Reports 1–2 (ch3 model from Report 1); GUI
+      and fig3_1/fig5_1 figures carried over so the port builds.
+- [~] Wire every number to `results_macros.tex`; stale claims flagged `% CHECK:`. (Every
+      chapter is topped with a `% CHECK:` porting banner naming its source, the macros now
+      available and the figures to reconcile. Per-sentence wiring of the owner's prose is left
+      to the owner — **chapter prose is the owner's**; I added only banners, captions and the
+      generated tables.)
+- [x] `scripts/build_docx_report3.py` from `build_docx_report2.py` (report3 paths, Third
+      Written Report title, 9-chapter + 4-appendix list). Keeps the table-width, equation and
+      package-cleanup fixes and adds `clear_table_borders`: the numbered-equation tables carry
+      no rules.
+- [ ] Rebuild: `latexmk -pdf CryoSand_ThirdReport.tex`, then the Word build. (Owner's
+      environment: `latexmk`/`pandoc`/`python-docx` are not installed here. Scaffold verified
+      instead — all 19 `\input` targets resolve and every new script byte-compiles.)
 
 ### WP9 — 2-D wall port (optional; otherwise Spring 2027)
 
-- [ ] As PHASE2 WP10: axisymmetric ThermoSand port into `l2_wall.py`, radiative boundary
-      via h_r = εσ(T² + T∞²)(T + T∞), iterated; tests `test_robin_limits`,
-      `test_2d_matches_1d_slab`; report the wall resistance number as negligible.
+- [x] As PHASE2 WP10: axisymmetric 2-D finite-volume conduction solver in `l2_wall.py`
+      (`solve_conduction_2d`, harmonic-mean faces via `network.k_face`; Dirichlet, Neumann
+      and Robin edges; radiative Robin `radiative_h` = εσ(T²+T∞²)(T+T∞), Picard-iterated on
+      the surface temperature). Tests in `tests/test_wall2d.py` (12): the h_r identity
+      `h_r·(T−T∞)=εσ(T⁴−T∞⁴)`, Robin→Dirichlet (h→∞) and Robin→insulated (h→0) limits, a
+      radiative BC that genuinely iterates and energy-balances, `wall_resistance_slab`
+      reproducing `R_wall_plane` to 3e-14, a two-layer series check, and axisymmetric
+      convergence to `R_wall_cylinder`. **Wall resistance negligible:** at the baseline
+      (2 mm Al, A=88 m², k=10) the 2-D plane R = 2.27e-6 K/W (matches 1-D to 3e-14) and the
+      axisymmetric shell R = 5.30e-6 K/W — 7.2e-7 of one MLI sub-blanket (3.16 K/W).
 
 ---
 
@@ -476,22 +483,36 @@ Compress or drop per §5 if the due date is closer than this.
 
 ## 10. Phase 3 is done when
 
-- [ ] All tests green, including the WP1 anchor tests and, if MHTB data is in,
-      `test_boiloff_published`.
-- [ ] t* for LH2, LO2 and LCH4 under every closure and both definitions, as bands, with
-      the anchor solved per design and a sensitivity band.
-- [ ] The P_vent = P_base case run and reported.
-- [ ] Bracket check and MHTB checks run on every supplied dataset, results recorded either way.
-- [ ] Crossover map and difference map generated from a committed tree.
-- [ ] Report 3 builds to PDF and Word from `report3/`, every number from `results_macros.tex`.
-- [ ] PROJECT.md matches the code.
+- [x] All tests green, including the WP1 anchor tests and, if MHTB data is in,
+      `test_boiloff_published`. (160 passed / 1 skipped; the skip is `test_boiloff_published`,
+      which un-skips automatically once a `boiloff` dataset is supplied.)
+- [x] t* for LH2, LO2 and LCH4 under every closure and both definitions, as bands, with
+      the anchor solved per design and a sensitivity band. (`gen_fair_trade.tex`, anchor via
+      `model.anchor_provider`, band via `sensitivity.sensitivity`.)
+- [x] The P_vent = P_base case run and reported. (WP3 crossover deltas; WP6 sweep includes a
+      P_base slice.)
+- [~] Bracket check and MHTB checks run on every supplied dataset, results recorded either way.
+      (Machinery done and self-tested; **no datasets supplied yet** — Gate B; recorded "no data".)
+- [~] Crossover map and difference map generated from a committed tree. (Generated as `fig8`;
+      currently from a **draft/dirty** tree — the clean version needs the owner's commit, Gate C.)
+- [~] Report 3 builds to PDF and Word from `report3/`, every number from `results_macros.tex`.
+      (Scaffold + 90 macros + generated tables wired; **PDF/Word build is the owner's
+      environment** — latexmk/pandoc absent here — and per-sentence wiring is the owner's prose.)
+- [x] PROJECT.md matches the code. (Audited: §3 environment line, §5 repo layout
+  (added register/scenario/sensitivity/validation/bracket/gate modules, types.py,
+  app/pages+components, repo-root tests, data/parameters.yaml + validation/), §6
+  Cryocooler field `specific_mass`→`s_cool_const` and TradeCase/SystemMassParams
+  note, §11 status brought through Phase 2 and Phase 3 (159 passed, 1 skipped).)
 
 ## 11. Status log
 
 | Date | Session | Done | Notes |
 |---|---|---|---|
+| 2026-12-06 | WP5 cont. | Source/range the 5 baseline t* drivers — **Gate B (drivers)** | Suite **159 passed / 1 skipped**; `test_gate` updated (`test_real_register_drivers_are_ranged_or_sourced`). Ranged + cited the five drivers that blocked a clean build, all kept `provisional` (value a design point, range = sensitivity band; `register.schema_problems` clean, every range brackets its value): **mli.blanket.k_eff** 3e-5, range [1e-5, 1e-4] W/mK (MLI review, IOP Conf. Ser. MSE 396:012061 (2018); installed ~2× lab best; T-dependence still ignored); **mli.blanket.thickness** 0.025, range [0.015, 0.040] m (30 layers at 8–20 layers/cm, same review); **radiator.emissivity** 0.9, range [0.79, 0.92] (Grob, NASA/TM NTRS 20000021239: Ag-Teflon 0.79 / white paint 0.85; cf. Gilmore 2002); **radiator.T_radiator** 300, range [250, 350] K (design choice = cooler reject T, mirrors `cryocooler.T_reject`); **struts.conductance** 5e-3, range [1e-3, 1e-2] W/K (NIST cryo database G-10 / Ti-6Al-4V k-integrals; geometry-dependent, owner pins A/L). Gate C driver side now **clear** (`gate_c_problems(False, register) == []`); only the dirty tree remains, so `make_figures` still runs `--draft` until the owner commits. Citations are web-sourced to real, checkable documents — owner to confirm against primaries (Gilmore App. A, the NIST fits) and may promote any to `sourced` with a point value. Not committed (owner). |
 | 2026-12-05 | planning | PHASE3.md written | Start: 80 passed / 1 skipped at `0fdfe3e` (dirty). PHASE2 WP0–WP4 done; WP5 partial (controller, struts, foam); WP6–WP10 not started |
 | 2026-12-05 | WP0 | Housekeeping done | Suite 80 passed / 1 skipped at committed HEAD `6f8666e`. PHASE2.md marked superseded (header line, boxes/log untouched). `crossover_band.py` + `make_fig5_1.py` both run on the current tree; LH2 reproduces Report 2 edges exactly (surf fair 56.8 d / report-1 80.2 d; hom fair 94–230 d / report-1 376.8 d). |
+| 2026-12-06 | WP9 | 2-D axisymmetric wall conduction solver | Suite **160 passed / 1 skipped** (new `tests/test_wall2d.py`, 12). `cryosand/layers/l2_wall.py` gains `solve_conduction_2d` — a cell-centred finite-volume conduction solver on a uniform (through × span) grid, harmonic-mean face conductances (`network.k_face`, so a layered wall is exact), four edges each taking a `BC` of kind dirichlet / neumann / robin / radiative. The radiative boundary linearises grey-body exchange as `radiative_h(eps,T_s,T_inf)=εσ(T_s²+T∞²)(T_s+T∞)` and Picard-iterates h_r on the reconstructed surface temperature (the identity `h_r·(T−T∞)=εσ(T⁴−T∞⁴)` makes the linearisation exact). `wall_resistance_slab` and `wall_resistance_cylinder` wrap it with Dirichlet hot/cold and insulated sides. Tests (analytic limits, written first): h_r↔σT⁴ identity; Robin→Dirichlet (h→∞) and Robin→insulated (h→0); a radiative BC that iterates (>1) and energy-balances; slab R == `R_wall_plane` to 3e-14 (uniform k); two-layer wall == series resistance; axisym converges to `R_wall_cylinder` (≤0.2% at n=400). **Deliverable — wall resistance negligible:** baseline (2 mm Al, A=88 m², k=10 pessimistic) 2-D plane R=2.27e-6 K/W (matches 1-D to 3e-14), axisym shell R=5.30e-6 K/W (matches 1-D to 2e-12); either is **7.2e-7 of one MLI sub-blanket** (3.16 K/W) — confirms PROJECT.md's lumped assumption. scipy.sparse imported locally so importing l2_wall stays light. Not committed (owner). |
+| 2026-12-06 | WP8 | Report 3 machinery: make_figures, Gate C, report3/ scaffold, Word build | Suite **148 passed / 1 skipped** (new `tests/test_gate.py`, 7). **Gate C:** `cryosand/gate.py` holds `T_STAR_DRIVERS` (the 14 baseline crossover drivers) and `gate_c_problems(git_dirty, entries)`; `make_figures.py` refuses to write report outputs when the tree is dirty or any driver is provisional without a range, unless `--draft` (watermark via `save`). On the current register 5 drivers block a clean build (MLI `k_eff`, blanket thickness, strut conductance, radiator ε and T_rad — all provisional, no range) on top of the dirty tree; `test_gate` fixes the rule and guards the driver names against register drift. **make_figures rewritten** as the single entry point (`--report-dir` default `report3`, `--draft`): keeps fig1–4, adds fig5 mass-saved-with-band (kg + lb secondary axis), fig6 sensitivity tornado, fig7 P&K benchmark, fig8 crossover map + hom−surf difference map (in-memory sweep, 162 rows, ~60 s), drives `make_schematics.build(figdir)` for the architecture schematics, and writes `results.json` + `results_macros.tex` (90 macros) + generated tables `gen_fair_trade.tex` / `gen_benchmark.tex` / `gen_sensitivity.tex` + data appendices `appC_parameter_register.tex` / `appD_test_list.tex`. Validation (bracket/MHTB) renders only with owner data — Gate B; placeholder + `\ValidationStatus="no data (Gate B open)"` otherwise. Draft numbers (baseline r=2 LEO): fair homogeneous LH2 204 d / LCH4 351 d / LO2 317 d; vented LH2 57 / LCH4 3 / LO2 2 d; LH2 sensitivity band 187–339 d; benchmark LH2 75/60 (1.3×), LCH4 3.2/14 (0.2×), LO2 2.0/7 (0.3×). **report3/**: `CryoSand_ThirdReport.tex` (Third Written Report, `\input{results_macros.tex}`) + 9 chapters in the required order (ch3 model from Report 1, the rest from Report 2) + 4 appendices; every chapter topped with a `% CHECK:` porting banner (source, available macros, figures to reconcile) — **prose left to the owner**; GUI + fig3_1/fig5_1 figures carried over so the port builds. `scripts/build_docx_report3.py` from the Report 2 builder (report3 paths, 9-chapter/4-appendix list, Third Written Report) + `clear_table_borders` so numbered-equation tables carry no rule. **Not built here:** `latexmk`/`pandoc`/`python-docx` are not installed — PDF + Word builds are the owner's step; scaffold verified instead (all 19 `\input` targets resolve; new scripts byte-compile). **Gate B and Gate C remain open** (owner supplies validation data, commits before a clean build); make_figures only runs `--draft` until then. |
 | 2026-12-06 | WP7 | App v2: Crossover Map + Validation pages, band display | Suite 141 passed / 1 skipped (4 new tests in `tests/test_app.py`). Bounds factored into `cryosand/bracket.py` (f_band, bounds, check_dataset) so the script, app and tests share one implementation; `scripts/bracket_check.py` and `tests/test_validation.py` now use it. `cryosand/app/pages/3_Crossover_Map.py` loads the newest sweep (`compute.load_latest_sweep`, picks the latest runs/*.json with meta.tool==sweep.py) and draws, per propellant, a radius×env heatmap of the first band edge for the chosen closure plus a hom−surf difference map; cells annotated first–last, hover shows status/edges/optimum n, flagged cells greyed; selectors for definition, P_vent, fill, closure (`compute.map_slice`). `cryosand/app/pages/4_Validation.py` draws a plotly bracket plot per pressure dataset with an inside/above/below table, the MHTB flux gap and boil-off comparison, and a "no data" state with the file format until the owner supplies files (`compute.bracket_curves/mhtb_flux_tables/mhtb_boiloff_rows`). Home-page crossover cards now show the **band** (edges) via `compute.band_label`, single value in the tooltip; `compute.evaluate` gained a per-closure `band` (SURFACE priced through the anchor provider, D1). New plotly builders in `figures.py` (crossover heatmap, difference, bracket, MHTB flux). Deferred (time): the sensitivity/register pages and compare tray — not needed for Report 3; both already have CLIs + tests. Verified by AppTest (project standard); no live server run. |
 | 2026-12-05 | WP6 | Sweep + crossover map and difference map | Suite 137 passed / 1 skipped (new `tests/test_sweep.py`, 4 property-free pandas-only tests). `trade.SweepCell` + `trade.sweep` emit one tidy row per (propellant, env, radius, fill, P_vent, closure, definition) — band edges (days), status, switches, leads, reference-duration snapshot (n per side, Q_leak, Q_lift, hold), and the flags `liquid_full`/`optimizer_at_edge`/`radiator_cannot_reject`; pandas imported lazily so trade.py stays pure. `scripts/sweep.py` builds the cells (CoolProp; anchor provider for SURFACE, probed for liquid-full in the builder so failures surface there), runs the default grid (3 fluids × 3 radii {1,2,4} m × 3 envs × 2 fills {0.90,0.95} × 3 closures × 2 defns, P_vent 3 bar and P_base), **648 rows in 228 s** single-process (target <10 min met; no multiprocessing). `scripts/crossover_map.py` draws, per propellant, t* over radius×env for each closure plus a hom−surf difference map, bands shown as first–last, flagged cells greyed; a fill slice is chosen explicitly (default 0.90). Saved `runs/*_wp6_map.{json,csv}` and `runs/crossover_map_fair_3bar_fill{0.9,0.95}.png`. **Findings (fair, 3 bar):** status counts 514 single / 26 band / 108 liquid-full. At **fill 0.90 a cooled design pays in every closed cell** (54/54 finite crossover); fastest for the dense cryogens at small radius / LEO (LO2 surface 20–28 d, LCH4 38–50 d, LH2 42–49 d). **The closure choice dominates *when* closing pays:** the hom−surf first-edge gap is large and positive everywhere and grows with radius and distance — LH2 +50 to +339 d, LO2 +131 to +1161 d, LCH4 +129 to +1388 d (well-mixed makes closing look far less attractive, most of all for LO2/LCH4 at r=4 m, Mars). Surface and homogeneous give a *different status* in 5 cells (band↔single). **At fill 0.95 every closed cell is liquid-full** (0/54 pay) — the ullage is too small to reach P_vent before the warm zone fills; vented is unaffected. No cell hit `radiator_cannot_reject` on this grid. |
 | 2026-12-05 | WP5 | Validation machinery (bracket + MHTB) — **Gate B (machinery)** | Suite 133 passed / 1 skipped (`tests/test_validation.py` 4 + 3 property-free in `test_limits.py`; `test_boiloff_published` still skips — no data). **No owner data yet**, so every real finding waits (§8); what is built and self-tested: `cryosand/validation.py` loads three dataset kinds (pressure/flux/boiloff) from `data/validation/` with a required citation, coerces metadata to float, and returns "no data" (never an error) when the directory is empty or absent; format documented in `data/validation/README.md`. `scripts/bracket_check.py` builds the homogeneous (slow) and two-zone (fast, at the conduction anchor and down an f band) pressure bounds for each `pressure` dataset, classifies every point inside / above fast / below slow with first-crossing times, and plots data over the bounds (matplotlib → runs/). `test_bracket_machinery`: a history built from the homogeneous bound lands exactly on the slow bound (`on_slow_bound`); a companion test confirms data above the thinnest-f two-zone bound is flagged (`faster_than_fast`), f_min an explicit input never fitted. MHTB: `validation.mli_flux_gap` fits one constant k_eff to the coldest boundary point and reports the warm-boundary gap and the measured-flux-ratio-vs-ΔT-ratio trend miss (measured values come from an owner `flux` file, not hard-coded); `scripts/mhtb_check.py` reports (a) flux and (b) boil-off, each "no data" until supplied; `test_boiloff_published` now asserts the model boil-off (Q/h_fg) matches a measured `boiloff` dataset within 10 % and un-skips automatically when one exists. Nothing saved to runs/ (no data to check). **Gate B closes once the owner digitizes Aydelott/Lin/Van Dresar pressure histories and the MHTB flux + boil-off into `data/validation/`; the checks then run unchanged.** |

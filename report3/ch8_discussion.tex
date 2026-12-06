@@ -1,0 +1,96 @@
+%% ===========================================================================
+%% CHECK (PHASE3.md WP8): ported from Report 2, Ch. 6 (Discussion) for Report 3. Prose is the owner's.
+%% Re-verify every quoted number against results_macros.tex (\input in the main file).
+%% answers to Objectives R and E with corrected bands and the P&K benchmark (\pkRatioH,\pkRatioM,\pkRatioO).
+%% Reconcile figure/ref keys with report3/figures/.
+%% ===========================================================================
+%=====================================================================
+\chapter{Discussion: Does Mixing Matter?}\label{ch:disc}
+
+\emph{This chapter answers Objective R, then explains three behaviors of the closed-tank trade that the
+tables alone do not show.}
+
+\section{The Answer to Objective R}
+Yes. The mixing assumption moves the crossover, not only the vent schedule. Under both definitions and
+for all three propellants, the homogeneous bound gives a crossover about 1.7 to 4.7 times later than the
+surface bound (Table~\ref{tab:tstar}, band edges where a band exists). This holds whenever the tank is closed at all; Section~\ref{sec:wallres}
+shows that the wall penalty can make venting the better choice.
+
+The first report set a test for this~\cite{srinivasan2026}: mixing matters when the spread in hold time
+between the two bounds is comparable to the vented crossover. For \LHt\ the spread is 178~days, about
+three times the vented crossover of 57.3~days. A trade that assumes a well-mixed tank can therefore pick
+the wrong architecture for a mission of a few months.
+
+That said, the bracket itself is not yet validated. The bounding argument assumes that real tanks lie
+between the two closures. Measured self-pressurization data~\cite{aydelott1967,lin1991,vandresar1992}
+still have to be plotted against both bounds (Section~\ref{sec:nextsteps}).
+
+\section{The Fair Crossover Is a Band, Not a Point}\label{sec:band}
+In four of the eight fair cases, the lighter design switches back and forth over a range of durations.
+The cause lies in how the optimizer adds insulation: in whole 10-layer sub-blankets of 17.6~kg
+(38.8~lb) each. A closed tank then has two ways to survive a slightly longer mission:
+\begin{itemize}
+\item the passive design adds one more sub-blanket, which lengthens its hold time in a jump;
+\item the partial design keeps the thinner insulation and removes the small remainder with a cooler.
+\end{itemize}
+The passive design climbs a staircase while the active design walks up a ramp. The best
+passive mass jumps; the best active mass rises smoothly. The two keep crossing (Fig.~\ref{fig:band}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig5_1_fair_band}
+\caption{Mass saved by the best cooled design versus duration, \LHt\ homogeneous bound, fair
+definition, from \texttt{crossover\_band.py} at commit \texttt{0fdfe3e} (1~kg = 2.205~lb).}
+\label{fig:band}
+\end{figure}
+
+For the \LHt\ homogeneous bound, the curves cross 11 times between 94 and 230~days. Inside this band,
+the passive design is never lighter by more than 0.2~kg (0.5~lb), while the active design is up to
+10~kg (22~lb) lighter. Before 94~days the passive design always wins. After 230~days the active design
+always wins.
+
+This matters for how the result is reported. The current crossover search bisects on duration and returns
+whichever crossing it happens to meet. It returned an interior crossing for \LHt\ (203.7~days), the last
+crossing for the \LOt\ surface bound (228.1~days) and the first for the \LOt\ homogeneous bound
+(316.5~days). A single value from this search is not reliable. The band is.
+
+The band edges also depend on the insulation step. Finer steps make the passive staircase smoother and
+should shrink the band, and continuous thickness may leave a single crossover; that run has not yet been
+made (Section~\ref{sec:nextsteps}). Until it is, the robust statement for \LHt\ is a fair homogeneous
+crossover between about 94 and 230~days, within which the two designs differ by at most 10~kg.
+
+\section{What Sets a Closed-Tank Crossover}\label{sec:sets}
+At fixed insulation, Eq.~(\ref{eq:tstar}) says the crossover is set by the cooler cost or by the hold
+time, whichever comes later. Once the insulation is re-optimized, a second mechanism appears. For \LOt\
+and \LCHf, every fair crossover or band edge equals the hold time of a thinly insulated passive design:
+\begin{itemize}
+\item \LCHf: 156.5~days (surface) and 351.4~days (homogeneous), the hold times with one sub-blanket;
+\item \LOt: the band edges are the hold times with one and two sub-blankets, 116 and 228~days (surface)
+      and 317 and 623~days (homogeneous).
+\end{itemize}
+At these crossovers the passive design never vents. The real choice is between a little more insulation
+with no cooler and less insulation with a small cooler. The crossover then scales directly with
+$E_{store}$, which is why the closure matters so much for these propellants. It is also why the surface
+values for these propellants inherit the conduction-anchor limit of Section~\ref{sec:limits}. For the \LHt\ surface
+bound, by contrast, the battery fills in 25.4~days, well before the cooler-cost term, so the crossover
+stays near the vented value.
+
+\section{Why the Fair Comparison Shortens the Crossover}
+The report-1 definition charged the active design for the whole leak, although a closed tank only needs
+to remove part of it. Once the battery is credited to the partial design, every closed crossover shortens. The
+end of each fair band is 29\% to 49\% shorter than the report-1 value, and the start of the band is up
+to 75\% shorter. However, the report-1 values remain the right comparison for a depot with no end date.
+
+\section{What Dominates the Numbers}
+The cooler-system mass dominates the \LHt\ result. The power system is the largest hardware term of the
+\LHt\ ZBO mass, 63.1 of 255.4~kg (139.1 of 563.0~lb), second only to the insulation, and the controller
+allowance moves the vented
+crossover by 58\% (Table~\ref{tab:ctrl}). The fraction of Carnot, the power-system specific mass and the
+controller factor are all provisional (Section~\ref{sec:prov}). They will move the absolute days more
+than any closure choice except the homogeneous bound.
+
+The tank-wall penalty can remove the closed-tank advantage altogether, and with the placeholder values
+it does: the extra 414~kg (913~lb) of wall outweighs the whole ZBO system (Section~\ref{sec:wallres}). A
+closed tank stores energy only by rising in pressure, and a thicker wall pays for that pressure. Whether
+closing the tank pays therefore depends on $P_{base}$ as much as on the mixing assumption. That is the
+question the next phase has to answer.

@@ -23,8 +23,11 @@ power_system:
 
 radiator:
   areal_density: {value: 5.0, unit: kg/m^2, range: [3.0, 12.0], status: provisional, note: "SOURCE NEEDED: range is for the WP4 sensitivity sweep"}
-  emissivity: {value: 0.9, status: provisional}
-  T_radiator: {value: 300.0, unit: K, status: provisional}
+  emissivity: {value: 0.9, range: [0.79, 0.92], status: provisional,
+    source: "Grob, Parametric Study of Variable Emissivity Radiator Surfaces, NASA/TM (NTRS 20000021239): Ag-Teflon eps=0.79, white paint 0.85; cf. Gilmore, Spacecraft Thermal Control Handbook (2002)",
+    note: "IR emittance of common radiator coatings; high-emittance paints/anodize reach ~0.92. Confirm chosen coating against Gilmore App. A."}
+  T_radiator: {value: 300.0, unit: K, range: [250.0, 350.0], status: provisional,
+    note: "design choice, held fixed with an interior optimum; set to the cooler reject temperature, so the range mirrors cryocooler.T_reject for the WP4 sensitivity sweep"}
   # Radiator sink and environmental load (WP3, D4). The defaults below reproduce the
   # Report 2 baseline (413.4 W/m^2 net, radiator sees deep space only). Turning on the
   # environmental load means sourcing alpha and the view factors; q_env is then
@@ -38,14 +41,20 @@ mli:
   per_layer_areal_density: {value: 0.02, unit: kg/m^2, source: "Plachta & Kittel (2003)", status: sourced}
   blanket:
     layers: 30
-    thickness: {value: 0.025, unit: m, status: provisional}
-    k_eff: {value: 3.0e-5, unit: W/(m K), status: provisional, note: "PROJECT.md s.9 'good MLI'; T-dependence ignored"}
+    thickness: {value: 0.025, unit: m, range: [0.015, 0.040], status: provisional,
+      source: "Thermal performance of multilayer insulation: A review, IOP Conf. Ser. Mater. Sci. Eng. 396 (2018) 012061",
+      note: "30 layers at an installed density ~8-20 layers/cm; range spans that density. Confirm layer density for the chosen blanket."}
+    k_eff: {value: 3.0e-5, unit: W/(m K), range: [1.0e-5, 1.0e-4], status: provisional,
+      source: "Thermal performance of multilayer insulation: A review, IOP Conf. Ser. Mater. Sci. Eng. 396 (2018) 012061; installed systems run ~2x lab best",
+      note: "warm-boundary effective conductivity of a good blanket (lab best ~1e-5 at optimum density, installed/degraded ~1e-4); T-dependence ignored"}
   outer_cover:
     alpha: {value: 0.32, status: provisional, note: "beta-cloth class; confirm in Gilmore (2002) App. A"}
     eps: {value: 0.86, status: provisional}
 
 struts:
-  conductance: {value: 5.0e-3, unit: W/K, status: provisional, note: "placeholder; k_bar integral from G-10/Ti data pending"}
+  conductance: {value: 5.0e-3, unit: W/K, range: [1.0e-3, 1.0e-2], status: provisional,
+    source: "NIST Cryogenic Material Properties Database (trc.nist.gov/cryogenics): G-10 and Ti-6Al-4V thermal-conductivity integrals, 23-300 K",
+    note: "total parallel support path G = (A/L) * int k dT / dT; geometry-dependent, so range spans low-conductance composite struts to shorter/metal supports. Owner to pin from the actual strut count, section A/L and material."}
   r_ref: {value: 2.0, unit: m, status: provisional, note: "reference radius for strut scaling"}
   scaling_exponent: {value: 0.0, range: [0.0, 2.0], status: provisional, note: "SOURCE NEEDED: G ~ (r/r_ref)^k; 0 = constant (baseline)"}
 

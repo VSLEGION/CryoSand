@@ -1,0 +1,349 @@
+%% ===========================================================================
+%% CHECK (PHASE3.md WP8): ported from Report 2, Ch. 2 for Report 3. Prose is the owner's.
+%% Re-verify every quoted number against results_macros.tex (\input in the main file).
+%% add the validation sources (Aydelott, Lin, Van Dresar, MHTB) once digitized (Gate B).
+%% Reconcile figure/ref keys with report3/figures/.
+%% ===========================================================================
+%=====================================================================
+\chapter{Literature Review: What Is Known, and What Is Not}\label{ch:lit}
+
+\emph{This chapter reviews the prior work that bears on the passive/active storage decision and expands
+the review of the first report with the topics that the closed-tank trade now depends on: partial
+cooling, pressure control and the structural cost of holding pressure. Each section ends with the use
+made of that work in CryoSand.}
+
+The passive/active decision rests on seven bodies of work, and this chapter takes them in the order in
+which the heat meets them:
+\begin{itemize}
+\item system studies and ground demonstrations of zero and reduced boil-off storage;
+\item the efficiency and mass of cryocoolers;
+\item the performance of multilayer insulation;
+\item self-pressurization experiments in closed tanks;
+\item pressure control and the tank structure that holds the pressure;
+\item models of thermal stratification and fast storage codes;
+\item physics-informed neural networks as a route to fast surrogate models.
+\end{itemize}
+
+\section{Zero and Reduced Boil-Off: Studies and Demonstrations}\label{sec:lit-zbo}
+NASA has pursued zero boil-off storage through analysis, cryocooler development and ground
+demonstrations~\cite{hastings2001}. A cooperative effort by the Ames, Glenn and Marshall centers produced
+analytical models and an early subscale \LHt\ demonstration. It also produced a flight-like pulse tube
+cryocooler rated at 10~W (34~Btu/h) at 95~K (171~\degR), and a large-scale test article for a
+system-level \LHt\ demonstration~\cite{hastings2001}.
+
+Plachta and Kittel~\cite{plachta2002} then asked the question this project generalizes: for upper
+stages and depots that stay in low Earth orbit (LEO), when does a cryocooler pay for itself? The study
+sized the multilayer insulation (MLI), cryocooler, power system and radiator for several tank sizes and
+propellants. ZBO saved mass for missions longer than about one week for liquid oxygen (\LOt), two weeks
+for methane and two months for \LHt. Cryogenic xenon showed a saving almost
+immediately~\cite{plachta2002}. The assumptions of that study define a useful reference case:
+\begin{itemize}
+\item cryocooler mass followed the Strobridge survey~\cite{strobridge1974}, scaled by 0.2 for recent
+      advances;
+\item a cryocooler controller mass of 1.4 times the cooler mass was added;
+\item the MLI heat flux was the Lockheed correlation multiplied by 1.8, a factor matched to test data;
+\item the LEO environment was represented by an average temperature of 243~K (437~\degR), and heat was
+      rejected at 273~K (491~\degR)~\cite{plachta2002}.
+\end{itemize}
+These studies give point results for specific configurations. A map of the crossover across
+propellant, tank size and environment was not found in the literature reviewed.
+
+Hardware has since shown that full ZBO works. Plachta, Johnson and Feller~\cite{plachta2016} cooled a
+1.2~m$^3$ (42~ft$^3$) stainless steel tank in a vacuum chamber that simulated the LEO thermal
+environment. A reverse turbo-Brayton cryocooler, with neon as the working fluid, fed ten 0.64~cm
+(0.25~in) tubes attached along the tank wall, a concept called broad area cooling. Liquid nitrogen at
+565~kPa (82~psi) served as a simulant for \LOt. The cooler lifted more than 20~W (68~Btu/h) at a return
+temperature of 98.4~K (177~\degR), at 10.6 to 12\% of the Carnot efficiency. The tank was held without
+venting for 19~days at 95\% fill, and zero boil-off was also reached at 25\% fill. Tank pressure stayed
+within $\pm$0.7~kPa ($\pm$0.1~psi), and active cooling reduced the top-to-bottom temperature difference
+in the tank from 10.2~K to 3.8~K (18.4~\degR\ to 6.8~\degR)~\cite{plachta2016}. A cryocooler therefore
+changes the stratification of a tank, not only its heat balance.
+
+For hydrogen, NASA chose a different route: remove part of the heat, at a warmer temperature. In the
+reduced boil-off (RBO) tests of Plachta, Johnson and Feller~\cite{plachta2014}, a 90~K reverse
+turbo-Brayton cryocooler of the 15~W class cooled a shield placed inside the MLI of a 1.37~m$^3$
+(48.4~ft$^3$) stainless steel \LHt\ tank. Straps also tied the fill line, vent line and struts to the
+shield. The tank then saw a warm boundary near 90~K (162~\degR) instead of the 220~K (396~\degR)
+chamber shroud. The measured \LHt\ heat leak fell from about 3.9~W to 2.0~W (13.3 to 6.8~Btu/h), a 48\%
+reduction, with traditional MLI, and from 3.3~W to 1.8~W (11.3 to 6.1~Btu/h), 45\%, with self-supporting
+MLI. The same system reached zero boil-off and full pressure control for an \LOt\ simulant with an
+8.5~W (29~Btu/h) lift and 145~W (495~Btu/h) of input power~\cite{plachta2014}. The reason for the split
+is thermodynamic: the Carnot efficiency of a refrigerator is about 7\% at 20~K but 43\% at 90~K, and
+flight-size 20~K coolers are too small for propellant storage, while 90~K coolers offer much higher
+capacity~\cite{plachta2014}.
+
+Depot studies set the durations at stake. Kutter et al.~\cite{kutter2008} proposed a passive depot for
+the 90-day LEO stays of the exploration architecture, with a sun shield, settled fluid management and
+vapor cooling. Their preliminary thermal model gave an \LOt\ boil-off of less than 0.1\% of the full
+tank volume per day, and they cited a Centaur study that found efficient passive storage feasible for
+periods of up to a year~\cite{kutter2008}. Missions of months are therefore the regime in which the
+passive/active choice is genuinely open.
+
+\textbf{Use in CryoSand.} Plachta and Kittel~\cite{plachta2002} supply the cooler mass correlation and
+the benchmark crossover values. The broad area cooling test~\cite{plachta2016} shows that full ZBO is
+achievable at temperatures near those of \LOt. The RBO tests~\cite{plachta2014} show that partial
+cooling is a real design option, which supports the partial design of Section~\ref{sec:designs}. They
+also show a form of partial cooling that CryoSand does not yet model: heat intercepted at an
+intermediate temperature rather than lifted from the propellant.
+
+\section{Cryocooler Efficiency and Mass}\label{sec:lit-cooler}
+The power drawn by a cryocooler sets the size of the power system and of the radiator, so the cooler's
+efficiency drives most of the active mass. Strobridge~\cite{strobridge1974} surveyed cryogenic
+refrigerators and plotted the efficiency of each, expressed as a percent of the Carnot value, against
+refrigeration capacity. Radebaugh~\cite{radebaugh2004} noted that this form removes most of the
+dependence on temperature. Two trends from these surveys matter here:
+\begin{itemize}
+\item \textbf{Size:} small coolers are much less efficient than large plants. The 1974 survey gave an
+      average of about 2\% of Carnot at 1~W (3.4~Btu/h) of refrigeration. Large helium plants reach
+      about 30\% of Carnot, and large air plants about 50\%~\cite{radebaugh2004}.
+\item \textbf{Progress:} a space pulse tube cooler reached 19\% of Carnot near 80~K (144~\degR). Its mass
+      was 4.3~kg (9.5~lb), and its expected life was at least ten years~\cite{radebaugh2004}.
+\end{itemize}
+Space applications usually specify a mean time to failure of ten years~\cite{radebaugh2004}. Cooler
+life is therefore a design constraint alongside efficiency for a long mission. The turbo-Brayton cooler of
+the broad area cooling test ran at 10.6 to 12\% of Carnot near 98~K~\cite{plachta2016}, inside the range
+of these surveys.
+
+\textbf{Use in CryoSand.} The fraction of Carnot $\eta$ is a provisional input
+(Section~\ref{sec:prov}). The values assumed here, 0.075 for \LHt\ and 0.20 for \LOt\ and \LCHf, lie
+within the range of these surveys. They must still be checked against coolers of the capacity that each
+design requires, because the size trend means a small partial cooler is less efficient than a full ZBO
+cooler.
+
+\section{Multilayer Insulation Performance}\label{sec:lit-mli}
+MLI consists of many reflective layers separated by low-conductivity spacers and operated in vacuum.
+Heat crosses the blanket by radiation between layers, by conduction through the spacers and by
+conduction through residual gas. Keller, Cunnington and Glassford~\cite{keller1974} at Lockheed measured
+the thermal performance and gas evacuation of several MLI composites with flat-plate calorimeters. The
+empirical correlations that followed, often called the Lockheed correlations, are still used in system
+studies such as~\cite{plachta2002}.
+
+Large-scale tests show how real blankets perform. The Multipurpose Hydrogen Test Bed (MHTB) at NASA
+Marshall Space Flight Center tested an 18~m$^3$ (636~ft$^3$) \LHt\ tank with spray-on foam and a
+variable-density MLI blanket~\cite{martin2001}. The 45-layer blanket was designed for 45~days of storage
+in orbit. Under simulated orbital conditions, the measured heat flux was 0.085~W/m$^2$ (0.027
+Btu/(h$\cdot$ft$^2$)) at a warm-boundary temperature of 164~K (295~\degR). It was 0.22~W/m$^2$
+(0.070 Btu/(h$\cdot$ft$^2$)) at 305~K (549~\degR). The variable-density design reduced the heat leak by
+41\% while using 25 fewer layers than a traditional blanket~\cite{martin2001}.
+
+Those data can be predicted. Hastings, Hedayat and Brown~\cite{hastings2004} modeled the MHTB blanket
+in five segments, an optional foam layer, three MLI layers of different densities and an environmental
+shroud. A layer-by-layer model and a semiempirical modified Lockheed equation gave very comparable
+results, both within 5 to 8\% of the measured data at the 300~K (540~\degR) boundary. Relative to
+standard MLI, the variable-density design cut the blanket mass or the tank heat leak by about
+half~\cite{hastings2004}.
+
+Benchmarks now span decades of testing. Fesmire and Johnson~\cite{fesmire2018} compared 26 MLI systems,
+selected from more than 100 specimens tested over about 20 years, in a guarded one-meter cylindrical
+calorimeter. The tests covered boundary temperatures from 78~K to 293~K (140~\degR\ to 527~\degR), 1 to
+80 layers, layer densities of 0.5 to 5 layers per millimeter, vacuum levels from $10^{-6}$ to
+760~torr and several installation methods. The results were condensed into benchmark curves of
+effective conductivity and of mean heat flux~\cite{fesmire2018}.
+
+Three points follow for a trade study. The heat flux through MLI rises faster than the temperature
+difference across it, as the MHTB data show: the temperature difference across the blanket roughly doubled,
+from about 144 to 285~K, while the flux rose by a factor of 2.6~\cite{martin2001}. Plachta and Kittel multiplied the Lockheed correlation by
+1.8 to match test data~\cite{plachta2002}, so the correlation alone overpredicts the performance of a
+full-scale blanket. And installation method is itself a variable in the benchmark data~\cite{fesmire2018}, which
+is why full-size calorimeter results are the safer basis for a register value.
+
+\textbf{Use in CryoSand.} The present model uses a constant effective conductivity per sub-blanket.
+That choice cannot reproduce the MHTB trend with temperature, so the temperature-dependent Lockheed
+form~\cite{keller1974,hastings2004} is the planned upgrade. The MHTB data~\cite{martin2001} are the
+validation target, and the benchmark curves of~\cite{fesmire2018} give a sourced range for $k_{eff}$.
+
+\section{Self-Pressurization Experiments}\label{sec:lit-press}
+When a tank is closed, the heat leak raises its pressure instead of boiling off propellant. The
+question for Objective R is how fast. Aydelott~\cite{aydelott1967} measured self-pressurization of
+23~cm (9~in) diameter spherical \LHt\ tanks in normal gravity, with uniform, top and bottom heating.
+The rate of pressure rise depended mainly on the heating configuration; fill level and heating rate
+played a secondary role~\cite{aydelott1967}.
+
+Aydelott compared the data with two theoretical limits, a homogeneous model and a surface-evaporation
+model. Data for uniform heating fell between the two. With bottom heating, superheated vapor placed the
+data above the homogeneous line. With top heating, vapor superheating placed the data above even the
+surface-evaporation line~\cite{aydelott1967}. The bounds are therefore useful, but not guaranteed.
+
+Lin, Van Dresar and Hasan~\cite{lin1991} analyzed pressure control for cryogenic storage and noted that
+the homogeneous model usually gives the lowest pressure-rise rate of a tank. Ground tests with \LHt\
+showed rates from about equal to more than ten times the homogeneous prediction for well-insulated
+tanks~\cite{lin1991}. The same study showed the value of a low heat leak. For a 52~m$^3$ (1,836~ft$^3$)
+spherical \LHt\ tank at 95\% fill, reducing the heat input from 100~W to 20~W (341 to 68~Btu/h) extended
+the time to reach 138~kPa (20~psi) from 2.1 to 10.7~days~\cite{lin1991}.
+
+Heat flux decides how far a tank departs from the homogeneous line. Hasan, Lin and
+Van~Dresar~\cite{hasan1991} tested a 4.89~m$^3$ (173~ft$^3$) flightweight \LHt\ tank at 83 to 84\% fill and
+heat fluxes of 0.35, 2.0 and 3.5~W/m$^2$ (0.11, 0.63 and 1.1~Btu/(h$\cdot$ft$^2$)). Both the
+pressure-rise rate and the stratification grew with heat flux. At the lowest flux the rate was
+comparable to the homogeneous rate; at the highest it was more than three times that rate. Initial
+conditions changed the early rise, but the quasi-steady rate became nearly independent of
+them~\cite{hasan1991}. Van Dresar, Lin and Hasan~\cite{vandresar1992} then tested the same tank at 29\%
+and 49\% fill. The measured rates were within a factor of 2 of the homogeneous prediction at those fill
+levels, but much higher at 83\% fill, and the slowest rise occurred at 49\% fill~\cite{vandresar1992}.
+
+\textbf{Use in CryoSand.} These data motivate the bounding argument: real tanks usually pressurize at
+or above the homogeneous rate~\cite{lin1991}, so the homogeneous closure is the slow bound. The baseline tank of
+this report sees about 0.14~W/m$^2$ (0.043~Btu/(h$\cdot$ft$^2$)), below the lowest flux tested
+in~\cite{hasan1991}, where the homogeneous model was already closest to the data. Aydelott's top-heating results set a requirement
+for the fast bound: it must stay faster than tests with strong vapor superheating. The two-zone bound
+places the ullage vapor in the warm zone, so heat delivered to the ullage raises the pressure directly.
+A comparison with all four data sets is part of the next phase.
+
+\section{Pressure Control and the Tank Structure}\label{sec:lit-tvs}
+A closed tank cannot rise in pressure forever. Sooner or later it must vent, mix or cool. In
+microgravity, venting is not simple, because the vent may see liquid rather than vapor. The
+thermodynamic vent system (TVS) solves this by mixing the tank and venting through a heat exchanger.
+Hastings et al.~\cite{hastings2003} tested a spray-bar TVS in the 18~m$^3$ MHTB tank. A longitudinal
+spray bar mixed the liquid and vapor, and a Joule--Thomson valve and heat exchanger handled the venting,
+so that pressure could be held without settling the propellant. At fill levels of 90, 50 and 25\% and
+simulated heat leaks of about 20 and 50~W (68 and 171~Btu/h), the system held the tank pressure within a
+7~kPa (1.0~psi) band~\cite{hastings2003}. A transient model matched the data once the system cycled
+through pressurization, mixing and venting, but it predicted a faster pressure rise than was measured
+during the first self-pressurization after lockup~\cite{hastings2003}. Network codes such as GFSSP have
+since modeled the same TVS process~\cite{majumdar2016}.
+
+Holding a higher pressure also costs structure. For a thin cylindrical shell, the hoop stress is
+$\sigma = P r / \delta$, and a hemispherical head carries half that stress~\cite{young2002}. The wall
+thickness, and with it the wall mass, therefore grows in proportion to the design pressure once the
+minimum manufacturable gauge is exceeded. A vent pressure is thus both an energy reservoir and a
+structural load.
+
+\textbf{Use in CryoSand.} The TVS tests show that vent-pressure control is achievable in hardware and
+that the vent set point is a design choice. The thin-wall relations~\cite{young2002} give the tank-wall
+pressure penalty of Section~\ref{sec:closing}. This review found no trade study that weighs the extra
+wall mass of a closed tank against the stored energy it buys, which is the comparison CryoSand now makes.
+
+\section{Thermal Stratification and Its Modeling}\label{sec:lit-strat}
+Stratification explains why measured pressures depart from the homogeneous model. Warm liquid rises
+along the heated wall and collects near the liquid--vapor interface. The saturation pressure then
+follows the interface temperature rather than the bulk temperature.
+
+Panzarella and Kassemi~\cite{panzarella2003} coupled a lumped thermodynamic model of the vapor with a
+finite-element solution of the Navier--Stokes and energy equations in the liquid. The study compared
+three wall-heating cases, with heat applied to the liquid, to the vapor and to both, against a purely
+thermodynamic model of the tank. In all three cases the final rate of pressure rise was close to the
+thermodynamic prediction. The pressure itself differed between the cases, because the liquid stratified
+differently. A subcooled liquid jet reduced the stratification and limited the pressure rise, but some
+stratification remained~\cite{panzarella2003}. This result matters for storage design. A thermodynamic
+model may predict the rate of pressure rise correctly yet misplace the pressure level, and therefore
+the time to reach the vent pressure.
+
+Simpler models can capture part of this. Seo and Jeong~\cite{seo2010} ran liquid nitrogen experiments
+at several heat leaks and fill fractions and classified the pressurization curves by their shape. They
+found that a thermal diffusion model, which accounts for stratification, and a thermal equilibrium
+model can each predict the measured curves, provided each is applied under suitable
+conditions~\cite{seo2010}. The choice of closure, in other words, is itself a modeling decision with a
+range of validity.
+
+Two-phase CFD models capture these effects directly. Barsi and Kassemi~\cite{barsi2008} reproduced the
+measured pressure histories of a flightweight \LHt\ tank in normal gravity at several fill levels.
+Small deviations at the middle fill level were attributed to a non-uniform heat load~\cite{barsi2008}.
+The Zero-Boil-Off Tank (ZBOT) experiments, flown on the International Space Station with a transparent
+simulant fluid, provide microgravity data for validating such models~\cite{kassemi2018}.
+
+Reduced models lie between lumped and CFD models. Daigle et al.~\cite{daigle2013} divided the liquid and
+the vapor into horizontal layers, each with a boundary-layer and a bulk element, and solved the
+resulting ordinary differential equations. The model showed that the ullage stratifies more strongly
+than the liquid, and that stratification is weaker in microgravity, where wall heat exchange is
+suppressed~\cite{daigle2013}. The NASA GFSSP network code has modeled self-pressurization and pressure
+control by a thermodynamic vent system in the MHTB tank~\cite{majumdar2016}.
+
+Several codes now predict boil-off at low computational cost. The BoilFAST code models \LHt\
+self-pressurization and boil-off for different tank geometries and insulation systems~\cite{alghafri2022}. Its model includes
+heat transfer from the vapor to the liquid and uses reference equations of state, and it was validated
+against data that include self-pressurization and densification tests of an \LHt\ tank at NASA Kennedy
+Space Center~\cite{alghafri2022}. A 2025 study compared three fast storage codes, BoilFAST, CryoTank and
+Simcenter Amesim, for aerospace applications~\cite{zumbo2025}. A 2025 systematic review of models for ground-based cryogenic energy storage
+noted a trend toward hybrid models that combine deterministic methods with machine learning, and
+identified the lack of multiscale frameworks and of transient experimental data as open
+gaps~\cite{semedo2025}. A 2024 review, drawn from a white paper for the European Space Agency's SciSpacE
+strategy, reached a similar conclusion for space: on-orbit depots are needed for crewed deep-space missions, and the physical understanding of the
+operations that enable cryogenic storage and transfer still has significant gaps~\cite{simonini2024}.
+
+\textbf{Use in CryoSand.} These models resolve the pressure history of one tank in more detail than
+CryoSand does. The publications reviewed here do not couple such a tank model to the mass of the cooler,
+power system and radiator. CryoSand instead carries two limiting closures through the full mass trade,
+which keeps each case fast enough to sweep. The Spring 2027 CFD campaign will follow~\cite{barsi2008,
+kassemi2018} to locate real tanks between the bounds.
+
+\section{Physics-Informed Neural Networks}\label{sec:lit-pinn}
+Detailed CFD of a stratified tank is too slow to run inside a trade study that evaluates thousands of
+designs. A surrogate model trained on CFD results can keep the speed of a lumped model while recovering
+some of the fidelity of CFD. Physics-informed neural networks (PINNs) are one class of such models.
+
+Raissi, Perdikaris and Karniadakis~\cite{raissi2019} introduced PINNs as neural networks trained on data
+while respecting physical laws written as nonlinear partial differential equations. The framework covers
+two kinds of problem: the data-driven solution of an equation, and the data-driven discovery of unknown
+terms or parameters in it~\cite{raissi2019}.
+
+Cai et al.~\cite{cai2021} applied PINNs to heat transfer. The derivatives in the governing equations are
+evaluated by automatic differentiation, without discretization error. For forced and mixed convection
+with unknown thermal boundary conditions, the networks inferred the temperature and velocity fields from
+sparse temperature measurements. For a two-phase Stefan problem, they inferred the moving interface and
+the conductivities of both phases from a few interior measurements~\cite{cai2021}. The authors concluded
+that PINNs can solve ill-posed problems that are difficult for conventional methods~\cite{cai2021}.
+
+\textbf{Use in CryoSand.} In Spring 2027, a surrogate for the interface temperature and the
+pressure-rise rate will be trained on CFD data. A physics-informed formulation would let that surrogate
+respect the energy balance of the closed-tank model while learning from sparse data.
+
+\section{Summary and Research Gap}\label{sec:lit-gap}
+Table~\ref{tab:sources} summarizes the main sources and the use made of each in this project.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{5.7cm}>{\raggedright\arraybackslash}p{5.5cm}@{}}
+\caption{Main sources reviewed and their use in this project.}\label{tab:sources}\\
+\toprule
+Source & Contribution & Use in CryoSand\\
+\midrule
+\endfirsthead
+\toprule
+Source & Contribution & Use in CryoSand\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Hastings et al.~\cite{hastings2001} & NASA ZBO program: models, cryocooler, \LHt\ demonstrations & Context for
+  ZBO technology\\
+Plachta and Kittel~\cite{plachta2002} & Passive versus ZBO mass for upper stages and depots in LEO & Cooler
+  mass correlation; benchmark crossovers\\
+Plachta et al.~\cite{plachta2016} & Broad-area-cooled ZBO tank test & Evidence that full ZBO is
+  achievable\\
+Plachta et al.~\cite{plachta2014} & Reduced boil-off of \LHt\ with a 90~K shield & Evidence for partial
+  cooling; a design not yet modeled\\
+Kutter et al.~\cite{kutter2008}; Simonini et al.~\cite{simonini2024} & Depot architectures and open
+  challenges & Durations of interest; motivation\\
+Strobridge~\cite{strobridge1974}; Radebaugh~\cite{radebaugh2004} & Cryocooler efficiency versus size &
+  Range for the fraction of Carnot $\eta$\\
+Keller et al.~\cite{keller1974}; Hastings et al.~\cite{hastings2004} & MLI correlations and
+  variable-density modeling & Planned $k_{eff}(T)$ upgrade\\
+Martin and Hastings~\cite{martin2001}; Fesmire and Johnson~\cite{fesmire2018} & MHTB heat-leak tests; MLI
+  benchmarks & Validation data; sourced $k_{eff}$ range\\
+Aydelott~\cite{aydelott1967}; Lin et al.~\cite{lin1991}; Hasan et al.~\cite{hasan1991}; Van Dresar et
+  al.~\cite{vandresar1992} & Measured self-pressurization against theoretical limits & Bounding argument
+  and test data for it\\
+Hastings et al.~\cite{hastings2003}; Young and Budynas~\cite{young2002} & TVS pressure control;
+  thin-wall stress & Vent set point; tank-wall pressure penalty\\
+Panzarella and Kassemi~\cite{panzarella2003}; Seo and Jeong~\cite{seo2010} & Pressure rate versus level
+  under stratification; closure validity & Motivation for Objective R\\
+Barsi and Kassemi~\cite{barsi2008}; Kassemi et al.~\cite{kassemi2018} & Two-phase CFD; ZBOT
+  microgravity experiments & Reference for the Spring 2027 CFD work\\
+Daigle et al.~\cite{daigle2013}; Majumdar et al.~\cite{majumdar2016} & Multi-layer and network tank
+  models & Intermediate-fidelity alternatives\\
+Al Ghafri et al.~\cite{alghafri2022}; Zumbo et al.~\cite{zumbo2025}; Semedo et al.~\cite{semedo2025} &
+  Fast storage codes and reviews & Survey of existing tools\\
+Raissi et al.~\cite{raissi2019}; Cai et al.~\cite{cai2021} & PINNs; PINNs for heat transfer & Basis for
+  the planned surrogate\\
+\end{longtable}
+
+The review identifies three gaps relevant to this project:
+\begin{itemize}
+\item \textbf{Engineering gap:} no open, inspectable tool that maps the passive/active crossover was
+      found.
+\item \textbf{Research gap:} the effect of stratification is documented at tank level, but its effect on
+      the architecture decision, the crossover, has not been quantified in the literature reviewed.
+\item \textbf{Closed-tank gap:} partial cooling and pressure control are demonstrated in
+      hardware~\cite{plachta2014,hastings2003}, but no trade study was found that credits a closed tank
+      for the energy it stores while charging it for the wall that holds the pressure.
+\end{itemize}
+The review also sets one requirement for the method. The fast bound must be checked against
+self-pressurization data with strong vapor superheating~\cite{aydelott1967}.

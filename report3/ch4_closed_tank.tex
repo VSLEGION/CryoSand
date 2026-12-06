@@ -1,0 +1,165 @@
+%% ===========================================================================
+%% CHECK (PHASE3.md WP8): ported from Report 2, Ch. 3 (Model Extensions) for Report 3. Prose is the owner's.
+%% Re-verify every quoted number against results_macros.tex (\input in the main file).
+%% now includes D1 (per-design conduction anchor) and D3 (vent at P_base). Hold-time/closed-crossover numbers: \thomH,\tcondH,\xfairH,\xventH etc.
+%% Reconcile figure/ref keys with report3/figures/.
+%% ===========================================================================
+%=====================================================================
+\chapter{Model Extensions: Pricing a Closed Tank Fairly}\label{ch:ext}
+
+\emph{Layers L0 to L5 are unchanged from the first report~\cite{srinivasan2026}, and all fluid
+properties still come from CoolProp~\cite{bell2014}. This chapter covers only what changed: how a closed
+tank is priced in the trade.}
+
+\section{One Cryocooler Mass Model}
+In the first phase, two parts of the code priced the cryocooler differently. One used a constant mass
+per watt; the other used the Strobridge correlation~\cite{strobridge1974}. Every reported number came
+from the second, but two answers to the same question is one too many. CryoSand now uses one model wherever a
+number is reported:
+\begin{equation}
+m_{cool} = \underbrace{(1 + k_{ctrl})}_{\text{controller}}\;
+           \underbrace{0.2\, \Qd_{lift}^{0.7}}_{\text{economy of scale}}\;
+           \underbrace{\left( \frac{T_h - T_c}{T_c} \right)^{1.45}}_{\text{cold-end penalty}}
+\label{eq:mcool}
+\end{equation}
+Each term has a plain meaning. The first factor adds the controller mass of Section~\ref{sec:options} and equals
+1 at the baseline. The power 0.7 is the economy of scale: a cooler twice as large weighs only about 1.6
+times as much. The last factor grows quickly as the cold end $T_c$ drops, which is why cooling at 20~K is
+expensive.
+
+The constant mass per watt survives only as an analytic limit, used to check the closed form
+$t^* = h_{fg}\,\mu_{act}$ of the first report~\cite{srinivasan2026}. This matters because the end-point
+result still holds with Eq.~(\ref{eq:mcool}): a concave cooler mass plus linear power, radiator and
+boil-off terms is still concave. Only the closed form for $t^*$ becomes approximate.
+
+\section{Three Designs for a Closed Tank}\label{sec:designs}
+To see why a closed tank needs a third design, follow its energy. Before it first vents, a closed tank
+absorbs the energy $E_{store}$ as rising pressure. $E_{store}$ acts like a battery that charges with
+heat: while it charges, nothing is lost. Once it is full, the tank must vent or cool.
+
+For fixed insulation and mission duration $t$, the mass penalty as a function of the cooler lift $x$,
+with $0 \le x \le \Qd_{leak}$, is
+\begin{equation}
+m_{pen}(x) = \underbrace{m_{ins}}_{\text{insulation}}
+ + \underbrace{m_{cool}(x) + m_{pow}(x) + m_{rad}(x)}_{\text{active hardware}}
+ + \underbrace{\frac{\max\left[ (\Qd_{leak} - x)\, t - E_{store},\ 0 \right]}{h_{fg}(P_{vent})}}_{\text{propellant vented}}
+\label{eq:mpen}
+\end{equation}
+The last term is the heat the battery could not hold, converted into lost propellant. It falls to zero
+once the lift reaches
+\begin{equation}
+x_k = \max\left( \Qd_{leak} - \frac{E_{store}}{t},\ 0 \right).
+\label{eq:xk}
+\end{equation}
+In words: the cooler removes only the heat that would overflow the battery by mission end. The tank
+reaches the vent pressure exactly as the mission ends, and nothing is vented.
+
+Where, then, is the lightest design? Below $x_k$, $m_{pen}$ is concave in $x$, so its minimum sits at an
+end, $x = 0$ or $x = x_k$. Above $x_k$, nothing boils off and the hardware only gets heavier. The
+optimum is therefore one of two designs: no cooler, or the just-enough cooler
+(Appendix~\ref{app:deriv}). Full ZBO wins only for a vented tank ($E_{store} = 0$) or under the wall
+penalty of Section~\ref{sec:closing}, since ZBO alone stays at the storage pressure.
+Table~\ref{tab:designs} lists the three designs.
+
+\begin{table}[H]
+\centering
+\caption{The three cooler sizings compared by the trade.}
+\label{tab:designs}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{8.6cm}@{}}
+\toprule
+Design & Cooler lift & Meaning\\
+\midrule
+Passive & 0 & No cooler; the tank vents after its hold time\\
+Partial & $x_k$, Eq.~(\ref{eq:xk}) & The tank reaches the vent pressure at mission end; nothing is vented\\
+ZBO & $\Qd_{leak}$ & The tank holds its storage pressure indefinitely\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A tie goes to the passive design, because it carries no hardware.
+
+The first report concluded that the best design is either fully passive or full
+ZBO~\cite{srinivasan2026}. That conclusion still holds for a vented tank. For a closed tank without the
+wall penalty, the best active design is the partial cooler.
+
+\section{Two Crossover Definitions, and When to Use Each}
+With a third design in play, ``the crossover'' needs a definition.
+\begin{itemize}
+\item The \textbf{fair definition} compares the best passive design with the lighter of the partial and
+      ZBO designs.
+\item The \textbf{report-1 definition} compares the best passive design with ZBO only.
+\end{itemize}
+With constant specific masses and fixed insulation (Appendix~\ref{app:deriv}), the two become
+\begin{equation}
+t^*_{fair} = \max\Big( \underbrace{h_{fg}(P_{vent})\, \mu_{act}}_{\text{cooler cost}},\;
+             \underbrace{t_{hold}}_{\text{battery}} \Big), \qquad
+t^*_{report\text{-}1} = h_{fg}(P_{vent})\, \mu_{act} + t_{hold}.
+\label{eq:tstar}
+\end{equation}
+Here $\mu_{act}$ is the mass cost of removing one watt of leak~\cite{srinivasan2026}, and
+$t_{hold} = E_{store}/\Qd_{leak}$ is the time the battery takes to fill. Under the fair definition the
+two effects compete, and the later one sets the crossover. Under the report-1 definition they add.
+
+The fair definition applies when the mission has an end date, because the tank only has to last until
+then. The report-1 definition applies to a depot that must hold pressure with no end date. For a vented tank,
+$E_{store} = 0$ and the vent pressure equals the storage pressure, so both definitions reduce to
+$t^* = h_{fg}\,\mu_{act}$. CryoSand reports both.
+
+\section{Closing the Gaps in the Closed-Tank Mass}\label{sec:closing}
+A fair trade needs the closed tank's costs as well as its credit. Four changes complete them.
+
+\textbf{Latent heat at the vent pressure.} Once a closed tank vents, it boils propellant at the vent
+pressure, not at 1~atm (14.7~psi). The boil-off after the first vent therefore uses $h_{fg}(P_{vent})$,
+which is smaller. Each joule vented costs slightly more mass.
+
+\textbf{Storage margin.} A margin $s$, with $0 \le s < 1$, holds back part of the battery, so that
+$E_{usable} = (1 - s)\,E_{store}$. It applies to the passive and partial designs alike. A margin of $s = 0$
+gives full credit; $s \to 1$ recovers the vented tank. The margin stands for pressure control that vents early, or a
+tank that is never run to its structural limit.
+
+\textbf{Tank-wall pressure penalty.} A closed passive or partial design rises to $P_{vent}$, so its wall
+must carry that pressure. The vented and ZBO designs stay at the storage pressure and pay nothing. The
+thin-wall gauge is
+\begin{equation}
+\delta_{cyl} = \max\left( \frac{SF\, P\, r}{\sigma_{allow}},\ \delta_{min} \right), \qquad
+\delta_{head} = \max\left( \frac{SF\, P\, r}{2\, \sigma_{allow}},\ \delta_{min} \right),
+\label{eq:gauge}
+\end{equation}
+and the penalty is the extra wall mass above the pressure the tank is built for anyway:
+\begin{equation}
+\Delta m_{wall} = \max\left[ m_{wall}(P_{vent}) - m_{wall}(P_{base}),\ 0 \right].
+\label{eq:wall}
+\end{equation}
+Here $SF$ is the safety factor on the material strength $\sigma_{allow}$, $\delta_{min}$ the minimum gauge
+and $P_{base}$ the design pressure the tank would have regardless. In orbit the wall carries the absolute
+internal pressure. The penalty is off by default, because the structural values are still placeholders.
+
+\textbf{Liquid-full flag.} A nearly full closed tank can fill with liquid before it reaches the vent
+pressure~\cite{srinivasan2026}. Such a case is now flagged in the results instead of stopping the run. At
+90\% fill this never happens for the baseline; at 95\% fill, the homogeneous bound of the baseline \LHt\
+tank is flagged.
+
+\section{Model Options}\label{sec:options}
+Three options prepare the model for the crossover map and the validation case
+(Table~\ref{tab:options}).
+
+\begin{table}[H]
+\centering
+\caption{Model options added in this phase.}
+\label{tab:options}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{5.6cm}@{}}
+\toprule
+Option & Form & Default\\
+\midrule
+Controller mass & $m_{ctrl} = k_{ctrl}\, m_{cool}$, in Eq.~(\ref{eq:mcool}) & $k_{ctrl} = 0$; 1.4
+  in~\cite{plachta2002}\\
+Strut scaling & $G_{strut} = G_{ref}\,(r/r_{ref})^k$ & $k = 0$, so $G_{strut} = 0.005$~W/K
+  (0.0095~Btu/(h$\cdot^{\circ}$F))\\
+Foam layer & $R_{foam} = \delta_{foam}/(k_{foam} A)$, in series with the MLI & $\delta_{foam} = 0$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Strut scaling lets the strut path grow with tank size when the radius is swept. The foam layer is needed
+for the MHTB validation case, whose tank carries a foam substrate under the MLI~\cite{martin2001}. With
+the pricing settled, the next chapter turns to the tool that puts it in a designer's hands.

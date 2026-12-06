@@ -1,0 +1,144 @@
+%% ===========================================================================
+%% CHECK (PHASE3.md WP8): ported from Report 2, Ch. 8 (Limitations and Next Steps) for Report 3. Prose is the owner's.
+%% Re-verify every quoted number against results_macros.tex (\input in the main file).
+%% limitations + Spring 2027 plan; drop items now done (D1-D4, sweep, app v2).
+%% Reconcile figure/ref keys with report3/figures/.
+%% ===========================================================================
+%=====================================================================
+\chapter{Limitations and Next Steps}\label{ch:next}
+
+\emph{This chapter lists what limits the results today, why each limit exists and what the next phase will do about
+it.}
+
+\section{Provisional Parameters}\label{sec:prov}
+Every value in Table~\ref{tab:prov} is a placeholder and must be sourced before the results are
+published. The absolute days depend on these values. The structure of the results does not.
+
+\begin{table}[H]
+\centering
+\caption{Provisional parameters and their effect on the results.}
+\label{tab:prov}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{6.0cm}>{\raggedright\arraybackslash}p{5.0cm}@{}}
+\toprule
+Parameter & Value, SI (US) & Effect\\
+\midrule
+Fraction of Carnot $\eta$ & 0.075 (\LHt); 0.20 (\LOt, \LCHf) & Sets the specific power; largest lever on
+  the \LHt\ $t^*$\\
+Power-system specific mass & 0.025 kg/W (0.055 lb/W) & Largest hardware term of the \LHt\ ZBO mass\\
+Cooler controller factor $k_{ctrl}$ & 0 at baseline; 1.4 in~\cite{plachta2002} & Raises the \LHt\ vented
+  $t^*$ by 58\%\\
+Radiator & 5 kg/m$^2$ (1.02 lb/ft$^2$), $\varepsilon = 0.9$, 300 K (540~\degR) & Radiator mass\\
+MLI $k_{eff}$ & $3\times10^{-5}$ W/(m$\cdot$K) ($1.7\times10^{-5}$ Btu/(h$\cdot$ft$\cdot^{\circ}$F)) & Leak
+  per sub-blanket\\
+MLI thickness & 25 mm (0.98 in) per 30 layers & Sub-blanket resistance\\
+Strut conductance & 0.005 W/K (0.0095 Btu/(h$\cdot^{\circ}$F)); scaling exponent 0 & Floor on the leak\\
+Outer cover $\alpha_s/\varepsilon$ & 0.32/0.86 & Outer-surface temperature\\
+Tank structure & $\sigma_{allow} = 170$ MPa (24.7 ksi), 2,800 kg/m$^3$ (175 lb/ft$^3$), $SF = 2.0$,
+  $\delta_{min} = 2$ mm (0.079 in), $P_{base} = 2$ bar (29.0 psi) & Wall penalty of 414 kg; $P_{base}$
+  decides whether closing pays\\
+Foam layer & Thickness and conductivity & Needed for the MHTB case; thickness 0 by default\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Known Limitations of the Closed-Tank Results}\label{sec:limits}
+Three limits found in this phase bear directly on the closed-tank results. Each comes with its cause and
+its fix.
+
+\textbf{Insulation step.} Insulation is chosen in whole 10-layer sub-blankets, and that step creates the
+bands of Section~\ref{sec:band}. The fix is finer steps, down to single layers.
+
+\textbf{Optimizer edge.} The \LOt\ and \LCHf\ ZBO optima, and the passive designs that set their fair
+crossovers, sit at one or two sub-blankets. One sub-blanket is the thinnest insulation the optimizer
+allows, so the search range, not the physics, sets these results. The fix is to allow thinner
+insulation and to flag any optimum that sits at the edge.
+
+\textbf{Conduction anchor.} The anchor is solved once per run, from the leak of the run's passive
+optimum. The conduction layer grows with the square root of time~\cite{carslaw1959} until it has
+absorbed its own stored energy, and that one layer fraction $f$, with its $E_{store}$, is then used for
+every design in the run. A design with a larger leak reaches the vent pressure sooner, so its own
+conduction layer would be thinner and would store less energy. The one- and two-sub-blanket designs
+that set the \LOt\ and \LCHf\ surface crossovers (Section~\ref{sec:sets}) are therefore credited with
+too much stored energy, and those crossovers are likely too long. The homogeneous bound needs no anchor
+($f = 1$) and is unaffected. The fix is to solve the anchor for each design's own leak, and at mission
+end for the partial design, whose tank reaches the vent pressure only then.
+
+The simplifications of the first report also remain~\cite{srinivasan2026}. The tank sits in sunlight for
+the whole orbit, which is a conservative hot case. The radiator rejects heat to a 4~K sink and ignores
+Earth infrared and albedo, which understates the radiator mass. MLI conductivity is constant, and the
+wall is a 1-D slab.
+
+\section{When to Trust the Current Results}
+The current results can be used for:
+\begin{itemize}
+\item comparing closures for the same propellant, since every closure shares the same provisional
+      hardware values;
+\item reading report-1 crossovers, which are unique in every case;
+\item reading fair crossovers that show a single value in Table~\ref{tab:tstar}, apart from the \LCHf\
+      surface bound.
+\end{itemize}
+Caution is needed when:
+\begin{itemize}
+\item absolute days are quoted, since they move with the fraction of Carnot and the power-system mass;
+\item a fair crossover inside a band is quoted, where the two designs differ by at most 10~kg;
+\item \LOt\ and \LCHf\ results are read, since they sit at the optimizer's edge;
+\item \LOt\ and \LCHf\ surface-bound crossovers are read, since the conduction anchor overstates the
+      stored energy of the thin designs that set them.
+\end{itemize}
+
+\section{Next Steps}\label{sec:nextsteps}
+The remaining work, in order of priority:
+\begin{enumerate}
+\item \textbf{Crossover search.} Move the band scan of \texttt{crossover\_band.py} into the trade module
+      and the application, and make the search report ``closed tank never pays'' instead of returning
+      its one-hour floor.
+\item \textbf{Insulation and anchor.} Allow single-layer steps and thinner insulation, flag optima at the
+      search edge, and solve the conduction anchor for each design's own leak.
+\item \textbf{Validation.} Plot the self-pressurization data of Aydelott~\cite{aydelott1967}, Lin et
+      al.~\cite{lin1991} and Van Dresar et al.~\cite{vandresar1992} against both bounds, at each test's
+      own heat input. Compare the predicted MHTB boil-off with the data of Martin and
+      Hastings~\cite{martin2001} to within 10\%.
+\item \textbf{Parameter register.} Source the values of Table~\ref{tab:prov} with ranges, add the
+      temperature-dependent MLI correlation of Keller et al.~\cite{keller1974}, and report $t^*$ as a
+      band over those ranges.
+\item \textbf{Wall penalty.} Source the structural values, above all $P_{base}$, and rerun the closed-tank
+      trade with them, including a vent pressure equal to $P_{base}$.
+\item \textbf{Crossover map (Objective E).} Sweep the crossover across tank radius, environment, fill and
+      vent pressure for each propellant and closure, with a map of where the closure changes the answer.
+\item \textbf{2-D wall.} Port the two-dimensional solver and confirm that the 1-D wall is negligible
+      (Spring 2027).
+\end{enumerate}
+The CFD campaign of Spring 2027 will then locate real tanks inside the bracket~\cite{kassemi2018}.
+
+\section{Schedule to the December Milestone}
+\begin{table}[H]
+\centering
+\caption{Plan to the December 2026 milestone.}
+\label{tab:schedule}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{10.6cm}@{}}
+\toprule
+Period & Task\\
+\midrule
+Done (October--November) & Closed-tank trade with both definitions; closed-tank completeness; interactive
+  tool; 80 tests\\
+November, weeks 2--3 & Crossover search returns band edges; finer insulation steps; anchor solved per
+  design\\
+November, weeks 3--4 & Source the register; enter the validation data\\
+Late November & Bracket check against measured self-pressurization; MHTB boil-off within 10\%\\
+Early December & Crossover map; regenerate every figure and number from a committed tree\\
+Spring 2027 & 2-D wall solver; CFD campaign\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Summary}
+\begin{itemize}
+\item Closing the vent moves the crossover for every propellant, and the mixing assumption moves it
+      further. Objective R is answered.
+\item A closed tank needs three designs, not two, and without the wall penalty the partial cooler is its
+      best active design.
+\item The fair crossover is a band when insulation comes in whole sub-blankets, and the search must
+      report its edges.
+\item The cooler-system mass and the tank-wall penalty dominate what remains uncertain.
+\end{itemize}
