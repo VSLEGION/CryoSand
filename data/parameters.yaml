@@ -87,11 +87,17 @@ pk2003:
   T_reject: {value: 273.0, unit: K, status: provisional, source: "Plachta & Kittel (2003)", note: "SOURCE NEEDED: confirm reject temperature"}
   controller_factor: {value: 1.4, status: provisional, source: "Plachta & Kittel (2003) App. A.5", note: "SOURCE NEEDED: confirm controller mass / cooler mass"}
   mli_degradation: {value: 1.8, status: provisional, source: "Plachta & Kittel (2003)", note: "SOURCE NEEDED: MLI flux degradation factor; applied to k_eff, i.e. to the flux"}
-  # Their reported vented hold times, days, for the side-by-side only (never an
-  # input to the model). Approximate values the owner must verify against the
-  # paper's figures/tables before Report 3 cites them.
-  reference_days: {Hydrogen: 60.0, Oxygen: 7.0, Methane: 14.0}
-  reference_note: "SOURCE NEEDED: approximate P&K vented hold times (~2 months LH2, ~1 week LO2, ~2 weeks LCH4); verify figure/table"
+  # Their reported BODY CROSSOVER times, days, for the side-by-side only (never an
+  # input to the model). These are passive-vs-cooled crossovers at the specific tank
+  # bodies below, so the benchmark must be run at those geometries, not the baseline.
+  reference_days: {Hydrogen: 64.0, Oxygen: 5.0, Methane: 8.5}
+  reference_note: "Plachta & Kittel (2003), NASA/TM-2003-211691: body crossover times (passive vs cooled). Verify against the paper's figures before citation."
+  # Tank bodies the reference crossovers were read at: spheres (length = 0), by
+  # diameter. LO2 and LCH4 at a 2.2 m sphere, LH2 at a 3.3 m sphere.
+  geometry:
+    Hydrogen: {diameter_m: 3.3, shape: sphere}
+    Oxygen:   {diameter_m: 2.2, shape: sphere}
+    Methane:  {diameter_m: 2.2, shape: sphere}
 
 # ---------------------------------------------------------------------------
 # Scenario definition. Read by cryosand/scenario.py, which feeds both

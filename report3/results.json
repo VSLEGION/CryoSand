@@ -276,68 +276,54 @@
       "f_dry": 0.0007356422544596414
     }
   },
-  "closed_crossover_days": {
-    "Hydrogen": {
-      "vented": 57.268612597179654,
-      "s3": 55.92654666827486,
-      "cond": 80.2037513708199,
-      "hom": 376.77405007631387
-    },
-    "Oxygen": {
-      "vented": 1.599970795245119,
-      "s3": 7.080847573794789,
-      "cond": 70.12398154427976,
-      "hom": 920.9438205267753
-    }
-  },
   "fair_trade": {
     "Hydrogen": {
       "vented": {
         "fair": {
           "status": "single",
-          "first_days": 57.26861256785446,
-          "last_days": 57.26861256785446,
+          "first_days": 57.26861259114121,
+          "last_days": 57.26861259114121,
           "cell": "57 d",
-          "optimizer_at_edge": true
+          "optimizer_at_edge": false
         },
         "report1": {
           "status": "single",
-          "first_days": 57.26861256785446,
-          "last_days": 57.26861256785446,
+          "first_days": 57.26861259114121,
+          "last_days": 57.26861259114121,
           "cell": "57 d",
-          "optimizer_at_edge": true
+          "optimizer_at_edge": false
         }
       },
       "surface": {
         "fair": {
           "status": "single",
-          "first_days": 41.59154271620181,
-          "last_days": 41.59154271620181,
+          "first_days": 41.59154272929314,
+          "last_days": 41.59154272929314,
           "cell": "42 d",
-          "optimizer_at_edge": true
+          "optimizer_at_edge": false
         },
         "report1": {
           "status": "single",
-          "first_days": 86.36292134977468,
-          "last_days": 86.36292134977468,
+          "first_days": 86.36292134149356,
+          "last_days": 86.36292134149356,
           "cell": "86 d",
-          "optimizer_at_edge": true
+          "optimizer_at_edge": false
         }
       },
       "homogeneous": {
         "fair": {
-          "status": "single",
-          "first_days": 203.68838513061814,
-          "last_days": 203.68838513061814,
-          "cell": "204 d",
-          "optimizer_at_edge": true
+          "status": "band",
+          "first_days": 93.56102965005005,
+          "last_days": 229.46839487666463,
+          "cell": "94--229 d",
+          "optimizer_at_edge": false
         },
         "report1": {
           "status": "single",
-          "first_days": 376.7740498160667,
-          "last_days": 376.7740498160667,
+          "first_days": 376.7740498376799,
+          "last_days": 376.7740498376799,
           "cell": "377 d",
-          "optimizer_at_edge": true
+          "optimizer_at_edge": false
         }
       }
     },
@@ -345,31 +331,31 @@
       "vented": {
         "fair": {
           "status": "single",
-          "first_days": 2.7139093324291688,
-          "last_days": 2.7139093324291688,
-          "cell": "3 d",
+          "first_days": 2.713909331997746,
+          "last_days": 2.713909331997746,
+          "cell": "2.7 d",
           "optimizer_at_edge": true
         },
         "report1": {
           "status": "single",
-          "first_days": 2.7139093324291688,
-          "last_days": 2.7139093324291688,
-          "cell": "3 d",
+          "first_days": 2.713909331997746,
+          "last_days": 2.713909331997746,
+          "cell": "2.7 d",
           "optimizer_at_edge": true
         }
       },
       "surface": {
         "fair": {
           "status": "single",
-          "first_days": 44.33802397477361,
-          "last_days": 44.33802397477361,
+          "first_days": 44.33802397388205,
+          "last_days": 44.33802397388205,
           "cell": "44 d",
           "optimizer_at_edge": true
         },
         "report1": {
           "status": "single",
-          "first_days": 164.22525938002514,
-          "last_days": 164.22525938002514,
+          "first_days": 164.22525929982925,
+          "last_days": 164.22525929982925,
           "cell": "164 d",
           "optimizer_at_edge": true
         }
@@ -377,15 +363,15 @@
       "homogeneous": {
         "fair": {
           "status": "single",
-          "first_days": 351.3685799293687,
-          "last_days": 351.3685799293687,
+          "first_days": 351.36857997049816,
+          "last_days": 351.36857997049816,
           "cell": "351 d",
           "optimizer_at_edge": true
         },
         "report1": {
           "status": "single",
-          "first_days": 692.9418118933994,
-          "last_days": 692.9418118933994,
+          "first_days": 692.9418119560319,
+          "last_days": 692.9418119560319,
           "cell": "693 d",
           "optimizer_at_edge": true
         }
@@ -395,47 +381,47 @@
       "vented": {
         "fair": {
           "status": "single",
-          "first_days": 1.5999707960511262,
-          "last_days": 1.5999707960511262,
-          "cell": "2 d",
+          "first_days": 1.5999707952555893,
+          "last_days": 1.5999707952555893,
+          "cell": "1.6 d",
           "optimizer_at_edge": true
         },
         "report1": {
           "status": "single",
-          "first_days": 1.5999707960511262,
-          "last_days": 1.5999707960511262,
-          "cell": "2 d",
+          "first_days": 1.5999707952555893,
+          "last_days": 1.5999707952555893,
+          "cell": "1.6 d",
           "optimizer_at_edge": true
         }
       },
       "surface": {
         "fair": {
           "status": "band",
-          "first_days": 24.09919681507027,
-          "last_days": 85.90383544241234,
+          "first_days": 24.09919681898287,
+          "last_days": 85.90383548407097,
           "cell": "24--86 d",
           "optimizer_at_edge": true
         },
         "report1": {
           "status": "single",
-          "first_days": 181.85802800052338,
-          "last_days": 181.85802800052338,
+          "first_days": 181.8580280168837,
+          "last_days": 181.8580280168837,
           "cell": "182 d",
           "optimizer_at_edge": true
         }
       },
       "homogeneous": {
         "fair": {
-          "status": "single",
-          "first_days": 316.52256210830456,
-          "last_days": 316.52256210830456,
-          "cell": "317 d",
+          "status": "band",
+          "first_days": 316.5225620733977,
+          "last_days": 623.3556075314273,
+          "cell": "317--623 d",
           "optimizer_at_edge": true
         },
         "report1": {
           "status": "single",
-          "first_days": 920.9438208175798,
-          "last_days": 920.9438208175798,
+          "first_days": 920.9438208333709,
+          "last_days": 920.9438208333709,
           "cell": "921 d",
           "optimizer_at_edge": true
         }
@@ -460,111 +446,211 @@
   },
   "sensitivity": {
     "fluid": "Hydrogen",
-    "base": {
-      "first_days": 203.68838513061814,
-      "last_days": 203.68838513061814,
-      "status": "single"
+    "foam_note": "foam is a SERIES resistance (R_foam) with no mass term in the current model; the foam.thickness knob only reduces heat leak, never adds mass",
+    "homogeneous": {
+      "base": {
+        "first_days": 93.56102965005005,
+        "last_days": 229.46839487666463,
+        "status": "band"
+      },
+      "monte_carlo": {
+        "n": 500,
+        "seed": 0,
+        "n_finite": 500,
+        "n_inf": 0,
+        "n_floor": 0,
+        "p05": 187.77347831737686,
+        "p50": 268.0744669670861,
+        "p95": 339.7555376062845,
+        "min": 134.8136497894396,
+        "max": 381.41618245000086
+      },
+      "knobs": [
+        {
+          "name": "cryocooler.eta_carnot.Hydrogen",
+          "low": 0.05,
+          "high": 0.1,
+          "base": 0.075,
+          "first_low_days": 95.20976804078659,
+          "first_high_days": 93.20368182658633,
+          "status_low": "band",
+          "status_high": "band"
+        },
+        {
+          "name": "cryocooler.T_reject",
+          "low": 250.0,
+          "high": 350.0,
+          "base": 300.0,
+          "first_low_days": 63.62363208216673,
+          "first_high_days": 95.51174224367676,
+          "status_low": "band",
+          "status_high": "band"
+        },
+        {
+          "name": "cryocooler.controller_factor",
+          "low": 0.0,
+          "high": 1.4,
+          "base": 0.0,
+          "first_low_days": 93.56102965005005,
+          "first_high_days": 180.78922366205927,
+          "status_low": "band",
+          "status_high": "band"
+        },
+        {
+          "name": "cryocooler.floor_mass",
+          "low": 0.0,
+          "high": 20.0,
+          "base": 0.0,
+          "first_low_days": 93.56102965005005,
+          "first_high_days": 210.43462262506924,
+          "status_low": "band",
+          "status_high": "band"
+        },
+        {
+          "name": "power_system.specific_mass",
+          "low": 0.01,
+          "high": 0.05,
+          "base": 0.025,
+          "first_low_days": 64.01704684782202,
+          "first_high_days": 122.75393698072085,
+          "status_low": "band",
+          "status_high": "band"
+        },
+        {
+          "name": "radiator.areal_density",
+          "low": 3.0,
+          "high": 12.0,
+          "base": 5.0,
+          "first_low_days": 93.35135674233408,
+          "first_high_days": 94.99618541962366,
+          "status_low": "band",
+          "status_high": "band"
+        },
+        {
+          "name": "foam.thickness",
+          "low": 0.0,
+          "high": 0.05,
+          "base": 0.0,
+          "first_low_days": 93.56102965005005,
+          "first_high_days": 82.27232938165629,
+          "status_low": "band",
+          "status_high": "band"
+        }
+      ]
     },
-    "monte_carlo": {
-      "n": 200,
-      "seed": 0,
-      "n_finite": 200,
-      "n_inf": 0,
-      "n_floor": 0,
-      "p05": 187.1358342573442,
-      "p50": 267.6551135313481,
-      "p95": 338.6391739337428,
-      "min": 135.0221664147909,
-      "max": 372.24652139761116
-    },
-    "knobs": [
-      {
-        "name": "cryocooler.eta_carnot.Hydrogen",
-        "low": 0.05,
-        "high": 0.1,
-        "base": 0.075,
-        "first_low_days": 203.7535361100725,
-        "first_high_days": 203.6646786805376,
-        "status_low": "single",
-        "status_high": "single"
+    "vented": {
+      "base": {
+        "first_days": 57.26861259114121,
+        "last_days": 57.26861259114121,
+        "status": "single"
       },
-      {
-        "name": "cryocooler.T_reject",
-        "low": 250.0,
-        "high": 350.0,
-        "base": 300.0,
-        "first_low_days": 177.03846366593967,
-        "first_high_days": 203.9331938493457,
-        "status_low": "single",
-        "status_high": "single"
+      "monte_carlo": {
+        "n": 500,
+        "seed": 0,
+        "n_finite": 500,
+        "n_inf": 0,
+        "n_floor": 0,
+        "p05": 52.69035879777083,
+        "p50": 84.48626532037267,
+        "p95": 127.23494045141788,
+        "min": 31.03074521013063,
+        "max": 162.32917272231546
       },
-      {
-        "name": "cryocooler.controller_factor",
-        "low": 0.0,
-        "high": 1.4,
-        "base": 0.0,
-        "first_low_days": 203.68838513061814,
-        "first_high_days": 231.71108426604425,
-        "status_low": "single",
-        "status_high": "band"
-      },
-      {
-        "name": "cryocooler.floor_mass",
-        "low": 0.0,
-        "high": 20.0,
-        "base": 0.0,
-        "first_low_days": 203.68838513061814,
-        "first_high_days": 232.9286479271891,
-        "status_low": "single",
-        "status_high": "single"
-      },
-      {
-        "name": "power_system.specific_mass",
-        "low": 0.01,
-        "high": 0.05,
-        "base": 0.025,
-        "first_low_days": 177.12858757441205,
-        "first_high_days": 203.78384400623122,
-        "status_low": "single",
-        "status_high": "single"
-      },
-      {
-        "name": "radiator.areal_density",
-        "low": 3.0,
-        "high": 12.0,
-        "base": 5.0,
-        "first_low_days": 203.67536027835118,
-        "first_high_days": 203.74706132028945,
-        "status_low": "single",
-        "status_high": "single"
-      },
-      {
-        "name": "foam.thickness",
-        "low": 0.0,
-        "high": 0.05,
-        "base": 0.0,
-        "first_low_days": 203.68838513061814,
-        "first_high_days": 138.84458573328698,
-        "status_low": "single",
-        "status_high": "band"
-      }
-    ]
+      "knobs": [
+        {
+          "name": "cryocooler.eta_carnot.Hydrogen",
+          "low": 0.05,
+          "high": 0.1,
+          "base": 0.075,
+          "first_low_days": 75.7597815802141,
+          "first_high_days": 47.605581701981606,
+          "status_low": "single",
+          "status_high": "single"
+        },
+        {
+          "name": "cryocooler.T_reject",
+          "low": 250.0,
+          "high": 350.0,
+          "base": 300.0,
+          "first_low_days": 44.87472765657491,
+          "first_high_days": 69.79176643855402,
+          "status_low": "single",
+          "status_high": "single"
+        },
+        {
+          "name": "cryocooler.controller_factor",
+          "low": 0.0,
+          "high": 1.4,
+          "base": 0.0,
+          "first_low_days": 57.26861259114121,
+          "first_high_days": 90.37716330516518,
+          "status_low": "single",
+          "status_high": "single"
+        },
+        {
+          "name": "cryocooler.floor_mass",
+          "low": 0.0,
+          "high": 20.0,
+          "base": 0.0,
+          "first_low_days": 57.26861259114121,
+          "first_high_days": 57.26861259114121,
+          "status_low": "single",
+          "status_high": "single"
+        },
+        {
+          "name": "power_system.specific_mass",
+          "low": 0.01,
+          "high": 0.05,
+          "base": 0.025,
+          "first_low_days": 42.01391373742796,
+          "first_high_days": 81.89337016594652,
+          "status_low": "single",
+          "status_high": "single"
+        },
+        {
+          "name": "radiator.areal_density",
+          "low": 3.0,
+          "high": 12.0,
+          "base": 5.0,
+          "first_low_days": 51.950045750958544,
+          "first_high_days": 74.2477368645201,
+          "status_low": "single",
+          "status_high": "single"
+        },
+        {
+          "name": "foam.thickness",
+          "low": 0.0,
+          "high": 0.05,
+          "base": 0.0,
+          "first_low_days": 57.26861259114121,
+          "first_high_days": 56.97744824396024,
+          "status_low": "single",
+          "status_high": "single"
+        }
+      ]
+    }
   },
   "benchmark": {
     "Hydrogen": {
-      "ours_days": 75.3232357099779,
-      "reference_days": 60.0,
-      "ratio": 1.255387261832965
+      "ours_days": 88.56667997382011,
+      "reference_days": 64.0,
+      "ratio": 1.3838543745909393,
+      "diameter_m": 3.3,
+      "shape": "sphere"
     },
     "Methane": {
-      "ours_days": 3.173771005899143,
-      "reference_days": 14.0,
-      "ratio": 0.22669792899279592
+      "ours_days": 4.340220471708288,
+      "reference_days": 8.5,
+      "ratio": 0.5106141731421515,
+      "diameter_m": 2.2,
+      "shape": "sphere"
     },
     "Oxygen": {
-      "ours_days": 2.01422844305977,
-      "reference_days": 7.0,
-      "ratio": 0.28774692043711
+      "ours_days": 2.7050127240514574,
+      "reference_days": 5.0,
+      "ratio": 0.5410025448102915,
+      "diameter_m": 2.2,
+      "shape": "sphere"
     }
   },
   "crossover_map_rows": 162,

@@ -501,6 +501,22 @@ def test_band_closed_never_pays():
     assert b.first_s is None
 
 
+def test_optimizer_at_edge_reflects_the_band_edge_only():
+    """optimizer_at_edge must describe the optimum AT the reported crossover, not at
+    every scanned duration (PHASE3.md review item 3). The full-range baseline crosses
+    with an interior optimum -> False, even though short missions optimise to n_min;
+    pinning n_max = 1 forces the optimum to the grid edge -> True."""
+    import dataclasses
+    from cryosand.trade import crossover_band
+    from cryosand.core.types import Design
+    grid = _band_grid(1, 20000, 1500)
+    b_full = crossover_band(_trade_case(), UllageClosure.VENTED, (Design.ZBO,), 0.0, grid)
+    assert b_full.status != "active_from_start" and b_full.optimizer_at_edge is False
+    b_pinned = crossover_band(dataclasses.replace(_trade_case(), n_max=1),
+                              UllageClosure.VENTED, (Design.ZBO,), 0.0, grid)
+    assert b_pinned.optimizer_at_edge is True
+
+
 # ------------------------------------------------- WP3 model options (D4) ---
 def test_radiator_net_flux_default_is_gross():
     """q_env_rad = 0 (default) recovers the gross radiator flux ~413.4 W/m^2."""

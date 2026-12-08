@@ -1,15 +1,10 @@
-%% ===========================================================================
-%% CHECK (PHASE3.md WP8): ported from Report 1, Physical Model chapter for Report 3. Prose is the owner's.
-%% Re-verify every quoted number against results_macros.tex (\input in the main file).
-%% L0-L5 model. Figure refs point at Report 1 names; reconcile with report3/figures/. Baseline numbers (\Vbase,\Abase,\Rwall,\WallRatio,\PhiH,\PhiO,\PhiM) are in results_macros.tex.
-%% Reconcile figure/ref keys with report3/figures/.
-%% ===========================================================================
 %=====================================================================
 \chapter{Physical Model}\label{ch:model}
 
-This chapter presents the governing equations of each layer. SI units are used inside the model; US
+This chapter presents the governing equations of each layer, as built in Phase~1. Chapter~\ref{ch:ext}
+then extends the mass closure for a closed tank. SI units are used inside the model; US
 units appear only in reported results. All fluid properties come from the open-source CoolProp library
-\cite{coolprop}.
+\cite{bell2014}.
 
 \section{Heat Path and Thermal Network}
 Figure~\ref{fig:heatpath} shows the path of the heat from the environment to the liquid. Heat conduction
@@ -47,8 +42,7 @@ The surface temperature follows from the balance between absorbed and emitted ra
 \label{eq:Ts}
 \end{equation}
 The heat leak into the tank is less than 1\% of the absorbed flux, so it is neglected in
-Eq.~\eqref{eq:Ts}. The derivation of Eqs.~\eqref{eq:qabs} and \eqref{eq:FE} is in
-Appendix~\ref{app:deriv}.
+Eq.~\eqref{eq:Ts}.
 
 \section{L1: Insulation Stack}
 MLI consists of many thin reflective sheets separated by spacers. Radiation between the sheets,
@@ -68,10 +62,10 @@ $G_{strut}$. The total heat leak is
 The second term does not decrease with more insulation. It limits the benefit of adding blankets.
 
 \section{L2: Tank Wall}
-The aluminum tank wall is also a slab resistance, $R_{wall}=\delta_{wall}/(k A)$. The Summer 2026
-two-dimensional finite-difference solver will replace this 1-D form. The 1-D slab is the limit that the
-solver must reproduce. The wall resistance is computed rather than assumed to be negligible
-(Section~\ref{sec:res-env}).
+The aluminum tank wall is also a slab resistance, $R_{wall}=\delta_{wall}/(k A)$. Phase~3 ported the
+axisymmetric finite-volume solver written in Summer 2026 and used it to check this 1-D form. The wall
+resistance is computed rather than assumed to be negligible: it is $\Rwall$~K/W, about
+$\WallRatio$ times the resistance of one sub-blanket (Section~\ref{sec:v-wall}).
 
 \section{L3: Ullage and Liquid}\label{sec:L3}
 The behavior of the liquid depends on whether the tank vents. Figure~\ref{fig:closures} shows the three
@@ -138,7 +132,7 @@ A refrigerator that lifts heat from $T_c$ to $T_h$ has the Carnot coefficient of
 COP_{Carnot}=\frac{T_c}{T_h-T_c}.
 \label{eq:cop}
 \end{equation}
-Real cryocoolers reach only a fraction $\eta$ of this limit \cite{barron1999}. The electrical power per
+Real cryocoolers reach only a fraction $\eta$ of this limit \cite{radebaugh2004}. The electrical power per
 watt lifted, called the specific power, is
 \begin{equation}
 \phi=\frac{W_{in}}{\Qd_{lift}}=\frac{1}{\eta\,COP_{Carnot}}.
@@ -159,7 +153,7 @@ A hotter radiator is smaller, but the cooler then works harder, so an optimum $T
 present model holds $T_{rad}$ at 300~K (540~\degR).
 
 The cryocooler mass follows the Strobridge correlation \cite{strobridge1974}, scaled by 0.2 for modern
-coolers as in Plachta and Kittel \cite{plachta2003}:
+coolers as in Plachta and Kittel \cite{plachta2002}:
 \begin{equation}
 m_{cool}=0.2\,\Qd_{lift}^{\,0.7}\left(\frac{T_h-T_c}{T_c}\right)^{1.45},
 \label{eq:strobridge}
@@ -171,16 +165,17 @@ less mass per watt.
 Each design is converted into a mass penalty:
 \begin{equation}
 m_{pen}=m_{ins}+m_{cool}+m_{pow}+m_{rad}+m_{lost},
-\label{eq:mpen}
+\label{eq:mpen1}
 \end{equation}
 with $m_{pow}=s_{pow}W_{in}$, $m_{rad}=s_{rad}A_{rad}$ and $m_{lost}=\md_{boil}\,t$. The insulation mass is
 $m_{ins}=n\,\rho_{A,blanket}\,A$, where $\rho_{A,blanket}$ is the areal density of one sub-blanket.
 
-Three results follow from Eq.~\eqref{eq:mpen}. The derivations are in Appendix~\ref{app:deriv}.
+Three results follow from Eq.~\eqref{eq:mpen1}. They hold for a vented tank; Chapter~\ref{ch:ext}
+revises the first and third for a closed tank.
 
 \textbf{End-point optimality.} For fixed insulation, $m_{pen}$ is the sum of terms linear in
 $\Qd_{lift}$ and the concave cooler mass. The minimum therefore lies at an end point: either no cooler
-($\Qd_{lift}=0$) or full ZBO ($\Qd_{lift}=\Qd_{leak}$). The trade compares only these two designs.
+($\Qd_{lift}=0$) or full ZBO ($\Qd_{lift}=\Qd_{leak}$). For a vented tank, the trade compares only these two designs.
 
 \textbf{Closed-form crossover.} With constant specific masses, one watt of leak costs
 $\mu_{pas}=t/h_{fg}$ under the passive strategy. Under the active strategy it costs
@@ -191,7 +186,7 @@ $\mu_{pas}=t/h_{fg}$ under the passive strategy. Under the active strategy it co
 where $q_{rad}$ is the net radiator flux. Both costs multiply the same leak, so the crossover is
 \begin{equation}
 t^*=h_{fg}\,\mu_{act}.
-\label{eq:tstar}
+\label{eq:tstarvent}
 \end{equation}
 In this limit $t^*$ does not depend on the insulation, the tank size or the environment.
 
@@ -218,7 +213,7 @@ The research method rests on the following logic:
 \item The full trade is run under both limits and the two crossovers are compared.
 \end{enumerate}
 The argument holds only if the fast bound is always faster. Two conditions are therefore enforced as
-tests (Chapter~\ref{ch:impl}):
+tests (Chapter~\ref{ch:verif}):
 \begin{itemize}
 \item \textbf{Ordering:} for every layer fraction $f$, the surface bound stores no more energy than the
       homogeneous bound.

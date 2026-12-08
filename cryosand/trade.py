@@ -275,7 +275,6 @@ def crossover_band(c: TradeCase, closure: UllageClosure, active: tuple[Design, .
         raise ValueError("t_grid needs at least two durations")
     scan = [_band_scan(c, t, closure, active, E_store, n_min) for t in ts]
     margins = [s[0] for s in scan]
-    at_edge = any(s[1] in (n_min, c.n_max) or s[2] in (n_min, c.n_max) for s in scan)
 
     def edges(tol):
         ahead = [m > tol for m in margins]
@@ -288,6 +287,19 @@ def crossover_band(c: TradeCase, closure: UllageClosure, active: tuple[Design, .
 
     first0, last0, sw0 = edges(0.0)
     first_t, last_t, _ = edges(tol_kg)
+
+    # optimizer_at_edge: True only when, AT A REPORTED BAND EDGE, the passive or
+    # cooled optimum n sits at the grid boundary (n_min or n_max) -- then the true
+    # optimum may lie outside the range and that edge is not trustworthy. Flagging
+    # every scanned duration (short missions optimise to n_min regardless) made the
+    # flag meaningless (PHASE3.md review item 3).
+    def _edge_pinned(t):
+        if t is None:
+            return False
+        _, pn, an = _band_scan(c, t, closure, active, E_store, n_min)
+        return pn in (n_min, c.n_max) or an in (n_min, c.n_max)
+
+    at_edge = _edge_pinned(first0) or _edge_pinned(last0)
 
     ahead0 = [m > 0.0 for m in margins]
     if ahead0[0]:

@@ -48,3 +48,25 @@ use different $n$. Because $n$ is an integer, the best passive mass jumps each t
 is needed to stay sealed, while the best partial mass changes smoothly. The difference between the two
 best designs can then change sign several times (Section~\ref{sec:band}). In the vented case,
 $t_{hold} = 0$ and the sign is the same for every $n$, so the crossover is unique.
+
+\section{The Conduction Anchor}\label{sec:b-anchor}
+Heat entering the top of a still liquid at a constant flux $q$ penetrates it as it would a semi-infinite
+solid. The surface temperature then rises as~\cite{carslaw1959}
+\begin{equation}
+\Delta T_s(t) = \frac{2q}{k_l}\sqrt{\frac{\alpha_l\,t}{\pi}}.
+\end{equation}
+By time $t$ the liquid has absorbed $q\,t$ per unit area. The mass that, heated uniformly by $\Delta T_s$,
+would hold the same energy is
+\begin{equation}
+\frac{m_{surf}}{A_{int}} = \frac{q\,t}{c_p\,\Delta T_s} = \frac{k_l}{2 c_p}\sqrt{\frac{\pi t}{\alpha_l}}
+= \tfrac12\,\rho_l\sqrt{\pi\,\alpha_l\,t},
+\end{equation}
+using $k_l = \rho_l c_p \alpha_l$. This is Eq.~(\ref{eq:anchor}).
+
+The anchor is the layer at the moment the tank reaches the vent pressure. The energy that the warm zone
+can store, $E_{surf}(f)$, grows with $f$, and $f$ grows as $\sqrt{t}$, so the stored energy grows roughly
+as $\sqrt{t}$ while the heat delivered, $\Qd_{leak}\,t$, grows linearly. At $t \to 0$ the stored energy
+exceeds the heat delivered, because the vapor alone can absorb some heat. The two curves therefore cross
+exactly once, which makes Eq.~(\ref{eq:anchorfix}) a well-posed fixed point. A larger leak makes the
+straight line steeper, so the crossing moves to a shorter time, a thinner layer and a smaller $E_{store}$.
+That is why the anchor must be solved for each design's own leak.

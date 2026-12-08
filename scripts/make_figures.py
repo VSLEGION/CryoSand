@@ -84,8 +84,13 @@ def parse_args(argv=None):
     ap.add_argument("--register", default=None, help="parameter register YAML (default the repo's)")
     ap.add_argument("--draft", action="store_true",
                     help="write watermarked outputs even if Gate C is not satisfied")
-    ap.add_argument("--band-grid", type=int, default=48,
-                    help="log-spaced durations for the band scans (default 48)")
+    ap.add_argument("--band-grid", type=int, default=1500,
+                    help="log-spaced durations for the headline band scans "
+                         "(fair-trade table, macros, fig5, sensitivity; default 1500, "
+                         "matching scripts/crossover_band.py so the staircase band resolves)")
+    ap.add_argument("--map-grid", type=int, default=60,
+                    help="log-spaced durations for the crossover-map sweep (fig8); kept "
+                         "coarse because the map reads one edge per cell (default 60)")
     return ap.parse_args(argv)
 
 
@@ -295,23 +300,15 @@ ax.set(xlabel="Interface-layer mass fraction $m_{surf}/m_{liquid}$",
 save(fig, "fig4_hold_time_band")
 results["hold_time"] = hold
 
-# ======================= closed-tank crossover shift (Report 1 definition) ===
-shift = {}
-for f in ["Hydrogen", "Oxygen"]:
-    h = hold[f]
-    c = case(f, T_leo, r0)
-    row = {"vented": t_crossover(c, UC.VENTED, 0.0, (Design.ZBO,)) / DAY}
-    for lab, cl, E in [("s3", UC.SURFACE, h["E_surf_1e3"]),
-                       ("cond", UC.SURFACE, h["E_cond"]),
-                       ("hom", UC.HOMOGENEOUS, h["E_hom"])]:
-        row[lab] = t_crossover(c, cl, E, (Design.ZBO,)) / DAY
-    shift[f] = row
-results["closed_crossover_days"] = shift
+# NOTE (PHASE3.md review item 2): the legacy single-bisection closed_crossover_days
+# (s3 / cond / hom) is gone. Report 3 takes every crossover from the fair_trade band
+# (below), which reports the true staircase instead of one arbitrary switch.
 
 # ======================================================================= ===
 # ======================  PHASE 3 OUTPUTS (Report 3)  =================== ===
 # ======================================================================= ===
-BAND_GRID = np.geomspace(1.0 * DAY, 3000.0 * DAY, ARGS.band_grid)
+BAND_GRID = np.geomspace(1.0 * DAY, 3000.0 * DAY, ARGS.band_grid)   # headline bands (dense)
+MAP_GRID = np.geomspace(1.0 * DAY, 3000.0 * DAY, ARGS.map_grid)     # fig8 crossover map (coarse)
 
 
 def closed_E(fluid, g, p_vent):
@@ -338,6 +335,14 @@ def band_days(b):
     return b.first_s / DAY, b.last_s / DAY
 
 
+def fmt_days(x):
+    """Day count for display: one decimal below 10 d, whole days at or above
+    (Report 3 display rule, PHASE3.md review item 7). None -> en dash."""
+    if x is None:
+        return "--"
+    return f"{x:.1f}" if x < 10.0 else f"{x:.0f}"
+
+
 def band_cell(b):
     """Human-readable band cell: 'a-b d', 'a d' (single), or a status word."""
     bd = band_days(b)
@@ -345,7 +350,7 @@ def band_cell(b):
         return {"single": "active at 0", "band": "-", "active_from_start": "active at 0",
                 "passive_throughout": "never", "closed_never_pays": "never"}.get(b.status, b.status)
     a, z = bd
-    return f"{a:.0f} d" if abs(a - z) < 0.5 else f"{a:.0f}--{z:.0f} d"
+    return f"{fmt_days(a)} d" if b.status == "single" else f"{fmt_days(a)}--{fmt_days(z)} d"
 
 
 # --------------- Fair-trade band table: propellant x closure x definition ---
@@ -396,7 +401,9 @@ for a, f in zip(axs, ["Hydrogen", "Oxygen"]):
           title=f"{LABEL[f]} (closed, homogeneous bound)")
     add_lb_axis(a)
     if bd:
-        a.annotate(f"band {bd[0]:.0f}--{bd[1]:.0f} d", (math.sqrt(bd[0] * bd[1]), 0),
+        lbl = (f"band {fmt_days(bd[0])}--{fmt_days(bd[1])} d" if b.status != "single"
+               else f"$t^*$ {fmt_days(bd[0])} d")
+        a.annotate(lbl, (math.sqrt(bd[0] * bd[1]), 0),
                    xytext=(0, 12), textcoords="offset points", ha="center", color="0.25",
                    fontsize=7.5)
 save(fig, "fig5_mass_saved_band")
@@ -419,34 +426,58 @@ for f in ["Hydrogen", "Oxygen"]:
                       wall_penalty_kg=c_wall.wall_penalty)
 results["options"] = options
 
-# --------------- Sensitivity band (baseline LH2, homogeneous, fair) ---------
+# --------------- Sensitivity: LH2 vented t* (unique) and homogeneous band edges -
+# N = 500 Monte Carlo on both (PHASE3.md review item 4). The homogeneous band is the
+# headline (drives fig6 and the macros); the vented crossover is a single value.
+# FOAM: it enters the model only as a SERIES resistance (R_foam, in series with the
+# blankets and wall) and carries NO mass term, so the foam.thickness knob can only
+# lengthen t* by cutting the heat leak -- never add a mass penalty. Reported as a
+# model limitation, not a result.
 sens = None
+FOAM_NOTE = ("foam is a SERIES resistance (R_foam) with no mass term in the current "
+             "model; the foam.thickness knob only reduces heat leak, never adds mass")
+
+
+def _ser_sens(s):
+    """Serialise a sensitivity() result to days for results.json."""
+    return dict(
+        base=dict(first_days=(s["base"].first_s / DAY if s["base"].first_s else None),
+                  last_days=(s["base"].last_s / DAY if s["base"].last_s else None),
+                  status=s["base"].status),
+        monte_carlo={k: (v / DAY if isinstance(v, float) and v == v and v > 1e4 else v)
+                     for k, v in s["monte_carlo"].items()},
+        knobs=[dict(name=r["name"], low=r["low"], high=r["high"], base=r["base"],
+                    first_low_days=(r["first_low_s"] / DAY if r["first_low_s"] else None),
+                    first_high_days=(r["first_high_s"] / DAY if r["first_high_s"] else None),
+                    status_low=r["status_low"], status_high=r["status_high"])
+               for r in s["one_at_a_time"]])
+
+
 try:
     f = "Hydrogen"
     c = case(f, T_leo, r0)
     E = closed_E(f, g0, P_MAX)[UC.HOMOGENEOUS]
     knobs = SENS.build_knobs(ENTRIES, c, f, PAR.foam_k)
-    sens = SENS.sensitivity(c, UC.HOMOGENEOUS, FAIR, E, knobs, BAND_GRID, n_mc=200, seed=0)
-    results["sensitivity"] = dict(
-        fluid=f,
-        base=dict(first_days=(sens["base"].first_s / DAY if sens["base"].first_s else None),
-                  last_days=(sens["base"].last_s / DAY if sens["base"].last_s else None),
-                  status=sens["base"].status),
-        monte_carlo={k: (v / DAY if isinstance(v, float) and v == v and v > 1e4 else v)
-                     for k, v in sens["monte_carlo"].items()},
-        knobs=[dict(name=r["name"], low=r["low"], high=r["high"], base=r["base"],
-                    first_low_days=(r["first_low_s"] / DAY if r["first_low_s"] else None),
-                    first_high_days=(r["first_high_s"] / DAY if r["first_high_s"] else None),
-                    status_low=r["status_low"], status_high=r["status_high"])
-               for r in sens["one_at_a_time"]])
-    # tornado: span of first-edge t* as each knob moves low->high
-    oat = results["sensitivity"]["knobs"]
+    sens = SENS.sensitivity(c, UC.HOMOGENEOUS, FAIR, E, knobs, BAND_GRID, n_mc=500, seed=0)
+    sens_v = SENS.sensitivity(c, UC.VENTED, FAIR, 0.0, knobs, BAND_GRID, n_mc=500, seed=0)
+    results["sensitivity"] = dict(fluid=f, foam_note=FOAM_NOTE,
+                                  homogeneous=_ser_sens(sens), vented=_ser_sens(sens_v))
+    # tornado: span of first-edge t* as each knob moves low->high (homogeneous band)
+    oat = results["sensitivity"]["homogeneous"]["knobs"]
     def _span(r):
         vals = [x for x in (r["first_low_days"], r["first_high_days"]) if x is not None]
         return (min(vals), max(vals)) if len(vals) == 2 else None
-    bars = [(r["name"].split(".")[-1], _span(r)) for r in oat if _span(r)]
+    nice = {"cryocooler.eta_carnot.Hydrogen": "Fraction of Carnot $\\eta$",
+            "cryocooler.T_reject": "Reject temperature",
+            "cryocooler.controller_factor": "Controller factor $k_{ctrl}$",
+            "cryocooler.floor_mass": "Cooler floor mass",
+            "power_system.specific_mass": "Power-system specific mass",
+            "radiator.areal_density": "Radiator areal density",
+            "foam.thickness": "Foam thickness (no mass term)"}
+    bars = [(nice.get(r["name"], r["name"].split(".")[-1].replace("_", " ")), _span(r))
+            for r in oat if _span(r)]
     if bars:
-        base_days = results["sensitivity"]["base"]["first_days"] or 0.0
+        base_days = results["sensitivity"]["homogeneous"]["base"]["first_days"] or 0.0
         fig, a = plt.subplots(figsize=(6.5, 0.45 * len(bars) + 1.1))
         for i, (nm, (lo, hi)) in enumerate(sorted(bars, key=lambda b: b[1][1] - b[1][0])):
             a.barh(i, hi - lo, left=lo, height=0.6, color="#9cc0ec", edgecolor=INK2)
@@ -465,22 +496,26 @@ bench = None
 if PAR.pk2003:
     ref = PAR.pk2003.get("reference_days", {})
     bench = {}
+    geo = PAR.pk2003.get("geometry", {})
     for f in FLUIDS:
-        c_pk = S.pk2003_case(PAR, f)
+        c_pk = S.pk2003_case(PAR, f)                     # at the P&K tank body (sphere)
         ours = t_crossover(c_pk, UC.VENTED, 0.0, (Design.ZBO,)) / DAY
         rd = float(ref.get(f)) if ref.get(f) is not None else None
+        gf = geo.get(f, {})
         bench[f] = dict(ours_days=ours, reference_days=rd,
-                        ratio=(ours / rd if rd else None))
+                        ratio=(ours / rd if rd else None),
+                        diameter_m=(float(gf["diameter_m"]) if gf else None),
+                        shape=gf.get("shape"))
     results["benchmark"] = bench
     fig, a = plt.subplots(figsize=(6.5, 2.8))
     x = np.arange(len(FLUIDS))
     a.bar(x - 0.19, [bench[f]["ours_days"] for f in FLUIDS], 0.36, color="#9cc0ec",
-          edgecolor=INK2, label="CryoSand vented $t^*$")
+          edgecolor=INK2, label="CryoSand crossover $t^*$")
     a.bar(x + 0.19, [bench[f]["reference_days"] or 0 for f in FLUIDS], 0.36, color="0.75",
-          edgecolor=INK2, label="P\\&K reported (provisional)")
+          edgecolor=INK2, label="Plachta and Kittel crossover")
     a.set_yscale("log")
     a.set_xticks(x, [LABEL[f] for f in FLUIDS])
-    a.set(ylabel="Hold / crossover [days]")
+    a.set(ylabel="Crossover $t^*$ [days]")
     a.legend(fontsize=7.5)
     save(fig, "fig7_benchmark")
 
@@ -505,7 +540,7 @@ try:
                     cells.append(SweepCell(labels, c, E, lf))
                 except ValueError:
                     cells.append(SweepCell(labels, None, {}, {}, radiator_cannot_reject=True))
-    df = sweep(cells, tuple(CLOSURE_ORDER), {"fair": FAIR, "report1": REP1}, BAND_GRID, tol_kg=1.0)
+    df = sweep(cells, tuple(CLOSURE_ORDER), {"fair": FAIR, "report1": REP1}, MAP_GRID, tol_kg=1.0)
     results["crossover_map_rows"] = int(len(df))
     dmap = df[(df["definition"] == "fair")]
 
@@ -528,50 +563,58 @@ try:
                                                              "closed_never_pays") else st
                     continue
                 val[i, j] = a_
-                note[i][j] = f"{a_:.0f} d" if abs(a_ - z_) < 0.5 else f"{a_:.0f}-\n{z_:.0f}"
+                note[i][j] = (f"{fmt_days(a_)} d" if abs(a_ - z_) < 0.5
+                              else f"{fmt_days(a_)}-\n{fmt_days(z_)}")
         return val, note
 
-    finite = dmap["first_days"].to_numpy(dtype=float)
-    vmax = float(np.nanpercentile(finite[np.isfinite(finite)], 95)) if np.isfinite(finite).any() else 1.0
+    # Readable, short environment labels for the axis ticks (item 7).
+    SHORTENV = {"leo": "LEO", "deep": "Deep", "mars": "Mars"}
+    envlab = [SHORTENV.get(en, en) for en in MAP_ENVS]
     ncol = len(CLOSURE_ORDER) + 1
-    fig, axes = plt.subplots(len(FLUIDS), ncol, figsize=(2.4 * ncol, 2.3 * len(FLUIDS)),
+    fig, axes = plt.subplots(len(FLUIDS), ncol, figsize=(2.6 * ncol, 2.4 * len(FLUIDS)),
                              squeeze=False)
-    im = None
     for pi, f in enumerate(FLUIDS):
         dp = dmap[dmap["propellant"] == SHORT[f]]
-        gvals = {}
+        gvals = {clo: grid_vals(dp, clo.name.lower()) for clo in CLOSURE_ORDER}
+        # PER-ROW colour scale (item 7): each propellant spans a very different t*
+        # range (LH2 ~50-230 d, LO2/LCH4 ~2-5 d); a shared scale washes the dense
+        # cryogens out. vmax is that propellant's 95th percentile across closures.
+        allvals = np.concatenate([gvals[clo][0].ravel() for clo in CLOSURE_ORDER])
+        fin = allvals[np.isfinite(allvals)]
+        vmax = float(np.nanpercentile(fin, 95)) if fin.size else 1.0
+        im = None
         for ci, clo in enumerate(CLOSURE_ORDER):
-            val, note = grid_vals(dp, clo.name.lower())
-            gvals[clo] = val
+            val, note = gvals[clo]
             ax = axes[pi][ci]
             im = ax.imshow(np.ma.masked_invalid(val), origin="lower", aspect="auto",
                            cmap="viridis", vmin=0, vmax=vmax)
             ax.set_facecolor("0.8")
-            ax.set_xticks(range(len(MAP_ENVS)), [en for en in MAP_ENVS], fontsize=7, rotation=15)
-            ax.set_yticks(range(len(MAP_RADII)), [f"{r:g}" for r in MAP_RADII], fontsize=7)
+            ax.set_xticks(range(len(MAP_ENVS)), envlab, fontsize=8)
+            ax.set_yticks(range(len(MAP_RADII)), [f"{r:g}" for r in MAP_RADII], fontsize=8)
             if ci == 0:
-                ax.set_ylabel(f"{LABEL[f]}\nradius [m]", fontsize=8)
-            ax.set_title(clo.name.lower(), fontsize=8)
+                ax.set_ylabel(f"{LABEL[f]}\nradius [m]", fontsize=9)
+            ax.set_title(clo.name.lower(), fontsize=9)
             for i in range(len(MAP_RADII)):
                 for j in range(len(MAP_ENVS)):
-                    ax.text(j, i, note[i][j], ha="center", va="center", fontsize=6, color="black")
-        diff = gvals[UC.HOMOGENEOUS] - gvals[UC.SURFACE]
+                    ax.text(j, i, note[i][j], ha="center", va="center", fontsize=6.5, color="white")
+        # one colorbar per propellant row, so each row's scale is legible
+        fig.colorbar(im, ax=axes[pi][:len(CLOSURE_ORDER)].tolist(), fraction=0.025, pad=0.02,
+                     label=f"{LABEL[f]} $t^*$ [d]")
+        diff = gvals[UC.HOMOGENEOUS][0] - gvals[UC.SURFACE][0]
         dmax = float(np.nanmax(np.abs(diff))) if np.isfinite(diff).any() else 1.0
         axd = axes[pi][-1]
-        axd.imshow(np.ma.masked_invalid(diff), origin="lower", aspect="auto", cmap="coolwarm",
-                   vmin=-dmax, vmax=dmax)
+        imd = axd.imshow(np.ma.masked_invalid(diff), origin="lower", aspect="auto", cmap="coolwarm",
+                         vmin=-dmax, vmax=dmax)
         axd.set_facecolor("0.8")
-        axd.set_xticks(range(len(MAP_ENVS)), [en for en in MAP_ENVS], fontsize=7, rotation=15)
-        axd.set_yticks(range(len(MAP_RADII)), [f"{r:g}" for r in MAP_RADII], fontsize=7)
-        axd.set_title("hom - surf [d]", fontsize=8)
+        axd.set_xticks(range(len(MAP_ENVS)), envlab, fontsize=8)
+        axd.set_yticks(range(len(MAP_RADII)), [f"{r:g}" for r in MAP_RADII], fontsize=8)
+        axd.set_title("hom $-$ surf [d]", fontsize=9)
         for i in range(len(MAP_RADII)):
             for j in range(len(MAP_ENVS)):
                 v = diff[i, j]
                 axd.text(j, i, "" if not np.isfinite(v) else f"{v:+.0f}", ha="center",
-                         va="center", fontsize=6)
-    if im is not None:
-        fig.colorbar(im, ax=axes[:, :-1].ravel().tolist(), fraction=0.02, pad=0.02,
-                     label="first crossover edge [days]")
+                         va="center", fontsize=6.5)
+        fig.colorbar(imd, ax=[axd], fraction=0.045, pad=0.04)
     save(fig, "fig8_crossover_map")
 except Exception as exc:  # noqa: BLE001
     print("WARNING: crossover map skipped:", exc)
@@ -659,7 +702,7 @@ def g3(x):
     return f"{x:.3g}" if x < 100 else f"{x:.0f}"
 
 
-E, F2, CM, HT, SH = ENV, results["fig2"], results["crossover_map_days"], hold, shift
+E, F2, CM, HT = ENV, results["fig2"], results["crossover_map_days"], hold
 cz = {f: case(f, T_leo, r0) for f in FLUIDS}
 nz = {f: best_zbo(cz[f])[1] for f in FLUIDS}
 Qz = {f: Q_leak(cz[f], nz[f]) for f in FLUIDS}
@@ -692,37 +735,48 @@ macros = {
     "EnvSpread": f"{max(100 * (max(CM[f'{fl} | {e}'][r] for e in ENV) / min(CM[f'{fl} | {e}'][r] for e in ENV) - 1) for fl in FLUIDS for r in CM[f'{FLUIDS[0]} | LEO 400 km']):.0f}",
 }
 for f, tag in [("Hydrogen", "H"), ("Oxygen", "O")]:
-    h, sh = HT[f], SH[f]
+    h = HT[f]
+    # Hold-time-band macros only (fig4). The conduction-anchor and legacy
+    # closed-crossover macros (tcond/fcond/tcv/tcs/tcc/tch) were removed with the
+    # single-bisection path (PHASE3.md review item 2); crossovers come from xfair*.
     macros.update({
         f"Qhold{tag}": f"{h['Q_leak']:.1f}", f"mliq{tag}": f"{h['m_liquid']:,.0f}".replace(",", "{,}"),
         f"dT{tag}": f"{h['dT']:.1f}", f"thom{tag}": f"{h['t_hold_homog_days']:.0f}",
-        f"tcond{tag}": f"{h['t_hold_cond_days']:.0f}", f"fcond{tag}": f"{h['m_cond_frac']:.3f}",
-        f"ths{tag}": g3(h['t_hold_s3_days']), f"fdry{tag}": sci(h['f_dry'], 0) if h['f_dry'] else "0",
-        f"tcv{tag}": g3(sh['vented']), f"tcs{tag}": g3(sh['s3']),
-        f"tcc{tag}": g3(sh['cond']), f"tch{tag}": g3(sh['hom']),
+        f"fdry{tag}": sci(h['f_dry'], 0) if h['f_dry'] else "0",
     })
 
 # ---- Phase 3 macros: fair-trade headline, options, sensitivity, benchmark ---
+# Band-edge macros (first/last), not one collapsed value, so prose quotes the band
+# directly. For a single crossover first == last; for a liquid-full cell both are "--".
 for f in FLUIDS:
     tag = TAG[f]
     hom = results["fair_trade"][f]["homogeneous"]
-    macros[f"xfair{tag}"] = hom["fair"]["cell"]
-    macros[f"xrepone{tag}"] = hom["report1"]["cell"]
-    macros[f"xvent{tag}"] = results["fair_trade"][f]["vented"]["fair"]["cell"]
+    for defn, stem in (("fair", "xfair"), ("report1", "xrepone")):
+        d = hom[defn]
+        macros[f"{stem}{tag}first"] = fmt_days(d.get("first_days"))
+        macros[f"{stem}{tag}last"] = fmt_days(d.get("last_days"))
+    macros[f"xvent{tag}"] = fmt_days(results["fair_trade"][f]["vented"]["fair"].get("first_days"))
 for f in ["Hydrogen", "Oxygen"]:
     tag = TAG[f]
     macros[f"mzctrl{tag}"] = f"{results['options'][f]['m_zbo_controller']:.0f}"
     macros[f"wallpen{tag}"] = f"{results['options'][f]['wall_penalty_kg']:.0f}"
 macros["ctrlFactor"] = f"{cf_on:g}"
 if sens is not None:
-    mc = results["sensitivity"]["monte_carlo"]
-    sb = results["sensitivity"]["base"]
+    hb = results["sensitivity"]["homogeneous"]
+    mc, sb = hb["monte_carlo"], hb["base"]
     macros["sensBase"] = g3(sb["first_days"]) if sb["first_days"] else sb["status"]
+    macros["sensBaseLast"] = g3(sb["last_days"]) if sb["last_days"] else sb["status"]
     macros["sensMClo"] = g3(mc["p05"]) if mc.get("p05") == mc.get("p05") else "--"
     macros["sensMCmid"] = g3(mc["p50"]) if mc.get("p50") == mc.get("p50") else "--"
     macros["sensMChi"] = g3(mc["p95"]) if mc.get("p95") == mc.get("p95") else "--"
     macros["sensNfinite"] = f"{mc['n_finite']}"
     macros["sensN"] = f"{mc['n']}"
+    # vented crossover sensitivity (unique t*, single value)
+    vb = results["sensitivity"]["vented"]
+    vmc, vsb = vb["monte_carlo"], vb["base"]
+    macros["sensVentBase"] = fmt_days(vsb["first_days"]) if vsb["first_days"] else vsb["status"]
+    macros["sensVentMClo"] = fmt_days(vmc["p05"]) if vmc.get("p05") == vmc.get("p05") else "--"
+    macros["sensVentMChi"] = fmt_days(vmc["p95"]) if vmc.get("p95") == vmc.get("p95") else "--"
 if bench is not None:
     for f in FLUIDS:
         tag = TAG[f]
@@ -739,7 +793,10 @@ tex += "".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in macros.items())
 
 # ---------------------------------- generated LaTeX tables (data, not prose) -
 def _tex_escape(s: str) -> str:
-    return s.replace("_", "\\_").replace("%", "\\%")
+    for a, b in (("\\", "\\textbackslash{}"), ("&", "\\&"), ("_", "\\_"), ("%", "\\%"),
+                 ("#", "\\#"), ("$", "\\$"), ("^", "\\^{}"), ("{", "\\{"), ("}", "\\}")):
+        s = s.replace(a, b)
+    return s
 
 
 def write_fair_trade_table():
@@ -770,13 +827,15 @@ def write_benchmark_table():
         f"{macros['pkRatio' + TAG[f]]} \\\\" for f in FLUIDS)
     tex = ("% AUTO-GENERATED by scripts/make_figures.py\n"
            "\\begin{table}[H]\n\\centering\n"
-           "\\caption{Plachta \\& Kittel (2003) benchmark: CryoSand vented crossover $t^*$ beside "
-           "their reported hold times, under their assumptions (243~K MLI boundary, 273~K reject, "
-           "controller factor 1.4, $k_{eff}\\times1.8$). Reference values are provisional and must "
-           "be verified against the paper before citation.}\n"
+           "\\caption{Plachta \\& Kittel benchmark (NASA/TM-2003-211691): CryoSand vented "
+           "crossover $t^*$ beside their reported body crossover times, each evaluated at the "
+           "paper's tank body (LH$_2$ 3.3~m sphere; LO$_2$, LCH$_4$ 2.2~m spheres) under their "
+           "assumptions (243~K MLI boundary, 273~K reject, controller factor 1.4, "
+           "$k_{eff}\\times1.8$). Both columns are crossovers. Reference values must be verified "
+           "against the paper before citation.}\n"
            "\\label{tab:benchmark}\n"
            "\\begin{tabular}{lccc}\n\\toprule\n"
-           "Propellant & CryoSand $t^*$ [d] & P\\&K [d] & ratio \\\\\n\\midrule\n"
+           "Propellant & CryoSand $t^*$ [d] & P\\&K $t^*$ [d] & ratio \\\\\n\\midrule\n"
            f"{rows}\n\\bottomrule\n\\end{{tabular}}\n\\end{{table}}\n")
     (REPORT_DIR / "gen_benchmark.tex").write_text(tex)
 
@@ -785,9 +844,9 @@ def write_sensitivity_table():
     if sens is None:
         return
     rows = []
-    for r in results["sensitivity"]["knobs"]:
-        lo = f"{r['first_low_days']:.0f}" if r["first_low_days"] else r["status_low"]
-        hi = f"{r['first_high_days']:.0f}" if r["first_high_days"] else r["status_high"]
+    for r in results["sensitivity"]["homogeneous"]["knobs"]:
+        lo = fmt_days(r['first_low_days']) if r["first_low_days"] else r["status_low"]
+        hi = fmt_days(r['first_high_days']) if r["first_high_days"] else r["status_high"]
         rows.append(f"{_tex_escape(r['name'])} & {r['low']:g} & {r['high']:g} & {lo} & {hi} \\\\")
     body = "\n".join(rows)
     tex = ("% AUTO-GENERATED by scripts/make_figures.py\n"

@@ -52,7 +52,7 @@ TEXT_W = 9360                # text width in twentieths of a point (6.5 in)
 CHAPTERS = ["ch1_introduction.tex", "ch2_literature.tex", "ch3_model.tex", "ch4_closed_tank.tex",
             "ch5_tool.tex", "ch6_verification.tex", "ch7_results.tex", "ch8_discussion.tex",
             "ch9_limitations.tex"]
-APPENDICES = ["appA_hand_check.tex", "appB_derivations.tex", "appC_parameter_register.tex",
+APPENDICES = ["appA_hand_check.tex", "appB_derivations.tex", "appC_register.tex",
               "appD_test_list.tex"]
 
 
@@ -401,10 +401,13 @@ def reference_docx(path: Path) -> None:
         pf.line_spacing = 1.0
         if name == "Heading 1":
             pf.page_break_before = True
+    for name in ("Body Text", "First Paragraph"):
+        if name in [x.name for x in st]:
+            st[name].paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     for name in ("Image Caption", "Table Caption"):
         font(st[name], 12, bold=False, italic=False)
         pf = st[name].paragraph_format
-        pf.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        pf.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         pf.space_before, pf.space_after = Pt(4), Pt(10)
         if name == "Table Caption":
             pf.keep_with_next = True
@@ -413,6 +416,25 @@ def reference_docx(path: Path) -> None:
         st["Captioned Figure"].paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
     font(st["Hyperlink"], 12)
     doc.save(str(path))
+
+
+def justify_body(doc) -> None:
+    """Justify running text as LaTeX does: body paragraphs and list items (not table cells) are
+    justified; a caption that fits on one line is centred, a longer one is justified."""
+    for p in doc.paragraphs:                      # top-level paragraphs only, so table cells stay left
+        name = p.style.name if p.style is not None else ""
+        txt = para_text(p).strip()
+        if not txt:
+            continue
+        if name in ("Image Caption", "Table Caption"):
+            p.alignment = (WD_ALIGN_PARAGRAPH.CENTER if len(txt) <= 92
+                           else WD_ALIGN_PARAGRAPH.JUSTIFY)
+        elif p.alignment is None and (name == "Compact" or (
+                p._p.pPr is not None and p._p.pPr.find(qn("w:numPr")) is not None)):
+            p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY  # list items
+        elif name in ("Body Text", "First Paragraph") and p.alignment is None \
+                and txt[:1] == "[" and p.paragraph_format.first_line_indent is not None:
+            p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY  # reference entries
 
 
 def set_cell_border(cell, **edges):
@@ -1038,6 +1060,7 @@ def build(pages: dict | None = None) -> None:
     uf.set(qn("w:val"), "true")
     settings.append(uf)
 
+    justify_body(doc)
     schema_order(doc.element.body)
     schema_order(doc.settings.element)
     doc.core_properties.title = TITLE

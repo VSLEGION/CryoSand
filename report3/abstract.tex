@@ -1,25 +1,24 @@
 A cryogenic tank in orbit never stops warming. Every watt that reaches the liquid boils propellant away,
 and a designer has two ways to pay for it: thicker insulation, or a cryocooler with its power system and
 radiator. The mission length at which both choices weigh the same is the passive/active crossover, $t^*$.
-This second report carries both closed-tank bounds of CryoSand through the full trade and releases
-an interactive version of the tool.
+This third report presents all three phases of CryoSand, an open tool that prices that trade from the
+orbital environment to the liquid: the six-layer model (Phase~1), a fair trade for closed tanks with an
+interactive application (Phase~2), and the corrections, maps and checks of Phase~3.
 
-A closed tank does something a vented tank cannot. It soaks up heat as rising pressure before it vents,
-and that changes the trade. The trade therefore compares three cooler sizings, from no cooler through a
-``just-enough'' partial cooler to full zero boil-off (ZBO). The report also gives two crossover definitions: a
-fair one for missions with an end date, and the report-1 one for depots that store propellant
-indefinitely.
+A closed tank soaks up heat as rising pressure before it vents, so the trade compares three cooler
+sizings: none, a ``just-enough'' partial cooler, and full zero boil-off (ZBO). Phase~3 solves the
+stratified layer of the fast closure for each design's own heat leak. That correction shortens the
+surface-bound crossovers of oxygen and methane by a factor of about three to five.
 
 For the baseline 2~m (6.6~ft) radius liquid hydrogen tank in low Earth orbit, the vented crossover is
-57.3~days. Under the report-1 definition, the surface bound gives 80.2~days and the homogeneous bound
-376.8~days. Under the fair definition, the surface bound gives 56.8~days, and the homogeneous bound gives
-a band from about 94 to 230~days in which the lighter design alternates. The mixing assumption moves the
-crossover. It does not just move the vent schedule. For liquid oxygen and methane, closing the vent
-stretches the crossover from a few days to between about four months and two and a half years.
+57.3~days. Closed to 3~bar, the stratified (surface) bound gives 41.6~days and the well-mixed
+(homogeneous) bound gives a band from \xfairHfirst\ to \xfairHlast~days. For methane the two bounds give 44.3 and
+351.4~days; for oxygen, 24 to 86 and 317 to 623~days. The mixing assumption moves the crossover by a
+factor of about 2 to 13, not only the vent schedule. Across tank radii of 1 to 4~m and three thermal
+environments, the gap grows with tank size and with colder surroundings.
 
-Structure can overturn all of this. With placeholder structural values, the extra wall needed to hold
-the vent pressure weighs 414~kg (913~lb), more than the whole hydrogen ZBO system, so a tank closed to
-3~bar never pays. That result depends on the pressure the tank is built for anyway. A cryocooler controller
-allowance raises the hydrogen vented crossover by 58\%. The test suite now holds
-80 passing tests. That said, every number here stays provisional until the parameter register is sourced
-and the model is validated against test data.
+Structure sets a limit. A tank closed to 3~bar but built for 2~bar carries \wallpenH~kg (913~lb) of extra wall
+and never pays. A tank that vents at the pressure it is built for pays no wall penalty and still stores
+energy: its homogeneous crossovers are 208~days for methane and 188~days for oxygen. Under the assumptions of Plachta and Kittel, the vented crossover lands within a factor of
+two of their published values. The suite holds 162 tests. Every number stays provisional until the
+parameter register is sourced and the bounds are checked against measured data.

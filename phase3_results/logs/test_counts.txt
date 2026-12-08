@@ -4,9 +4,9 @@ tests/test_band.py: 3
 tests/test_benchmark.py: 3
 tests/test_coolprop.py: 38
 tests/test_gate.py: 7
-tests/test_limits.py: 53
+tests/test_limits.py: 54
 tests/test_options.py: 5
 tests/test_register.py: 6
-tests/test_sweep.py: 4
+tests/test_sweep.py: 5
 tests/test_validation.py: 4
 tests/test_wall2d.py: 11

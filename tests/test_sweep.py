@@ -76,6 +76,28 @@ def test_sweep_flags_liquid_full_closure_only():
     assert (vented["status"] != "liquid_full").all()
 
 
+def test_sweep_surface_does_not_inherit_homogeneous_liquid_full():
+    """A liquid-full HOMOGENEOUS closure must not drag the SURFACE bound down with
+    it: each closure carries its own flag (PHASE3.md review item 3). Here the tank
+    is liquid-full for the well-mixed bound but the thin-layer surface bound still
+    stores energy, so the surface rows compute a real crossover."""
+    c = _case()
+    E = {UllageClosure.VENTED: 0.0, UllageClosure.HOMOGENEOUS: 2.0e8,
+         UllageClosure.SURFACE: 1.0e7}
+    lf = {UllageClosure.VENTED: False, UllageClosure.HOMOGENEOUS: True,
+          UllageClosure.SURFACE: False}
+    cell = T.SweepCell(labels=dict(propellant="LH2", env="leo", radius=2.0, fill=0.95,
+                                   p_vent=3.0e5, p_vent_bar=3.0),
+                       case=c, E=E, liquid_full=lf)
+    df = T.sweep([cell], (UllageClosure.HOMOGENEOUS, UllageClosure.SURFACE), ACTIVE,
+                 _grid(1, 5000, 120))
+    hom = df[df["closure"] == "homogeneous"]
+    surf = df[df["closure"] == "surface"]
+    assert (hom["status"] == "liquid_full").all() and hom["liquid_full"].all()
+    assert not surf["liquid_full"].any()
+    assert (surf["status"] != "liquid_full").all()
+
+
 def test_sweep_flags_radiator_cannot_reject():
     """A cell whose radiator cannot reject the heat produces only flagged rows."""
     df = T.sweep([_cell(radiator=True)], CLOSURES, ACTIVE, _grid(1, 5000, 40))

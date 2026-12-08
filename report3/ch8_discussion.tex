@@ -1,96 +1,101 @@
-%% ===========================================================================
-%% CHECK (PHASE3.md WP8): ported from Report 2, Ch. 6 (Discussion) for Report 3. Prose is the owner's.
-%% Re-verify every quoted number against results_macros.tex (\input in the main file).
-%% answers to Objectives R and E with corrected bands and the P&K benchmark (\pkRatioH,\pkRatioM,\pkRatioO).
-%% Reconcile figure/ref keys with report3/figures/.
-%% ===========================================================================
 %=====================================================================
-\chapter{Discussion: Does Mixing Matter?}\label{ch:disc}
+\chapter{Discussion: Does Mixing Matter, and Where?}\label{ch:disc}
 
-\emph{This chapter answers Objective R, then explains three behaviors of the closed-tank trade that the
-tables alone do not show.}
+\emph{This chapter answers the two objectives of the project, then explains four behaviors of the
+closed-tank trade that the tables alone do not show.}
 
-\section{The Answer to Objective R}
-Yes. The mixing assumption moves the crossover, not only the vent schedule. Under both definitions and
-for all three propellants, the homogeneous bound gives a crossover about 1.7 to 4.7 times later than the
-surface bound (Table~\ref{tab:tstar}, band edges where a band exists). This holds whenever the tank is closed at all; Section~\ref{sec:wallres}
-shows that the wall penalty can make venting the better choice.
+\section{The Answer to Objective R}\label{sec:objR}
+Yes. The mixing assumption moves the crossover, not only the vent schedule. Under both definitions and for
+all three propellants, the homogeneous bound gives a later crossover than the surface bound. Comparing
+like band edges in Table~\ref{tab:tstar}, the factor runs from about 2 (the first edge of the \LHt\ band
+against 41.6~days) to about 13 (the first edges for \LOt); under the report-1 definition it is 4 to 5 for
+every propellant.
 
-The first report set a test for this~\cite{srinivasan2026}: mixing matters when the spread in hold time
-between the two bounds is comparable to the vented crossover. For \LHt\ the spread is 178~days, about
-three times the vented crossover of 57.3~days. A trade that assumes a well-mixed tank can therefore pick
-the wrong architecture for a mission of a few months.
+The first phase set a test for this~\cite{srinivasan2026}: mixing matters when the spread in hold time
+between the two bounds is comparable to the vented crossover. For \LHt\ the spread is 178~days, three
+times the vented crossover of 57.3~days. For \LOt\ and \LCHf\ the spread is hundreds of days against a
+vented crossover of two or three. A trade that assumes a well-mixed tank can therefore pick the wrong
+architecture for a mission of a few months. A concrete case: for a 2~m methane tank in LEO and a
+six-month mission, the surface bound says to add a cooler (crossover 44~days) and the homogeneous bound
+says to insulate (351~days).
 
 That said, the bracket itself is not yet validated. The bounding argument assumes that real tanks lie
-between the two closures. Measured self-pressurization data~\cite{aydelott1967,lin1991,vandresar1992}
-still have to be plotted against both bounds (Section~\ref{sec:nextsteps}).
+between the two closures, and the measured self-pressurization data still have to be entered and compared
+(Section~\ref{sec:validation}).
+
+\section{The Answer to Objective E}\label{sec:objE}
+The crossover map of Section~\ref{sec:map} gives the first open map of $t^*$ across propellant, tank size
+and environment. It says three things.
+\begin{itemize}
+\item \textbf{For a vented tank, the crossover is a property of the cooler, not of the tank.} It changes by
+      a few percent between LEO and a Mars transfer, and by 20\% to 30\% between 1 and 4~m radius. A
+      designer can read the vented crossover from the propellant alone: about two months for hydrogen,
+      days for oxygen and methane.
+\item \textbf{For a closed tank, the crossover is a property of the tank.} It scales with the stored
+      energy, so it grows with tank size and with colder surroundings, by factors of several across the
+      map.
+\item \textbf{The closure matters most where closing pays most.} The gap between the bounds is largest
+      for large oxygen and methane tanks far from the Earth, exactly where a designer would want to seal
+      the tank. In that corner of the map, the stratification question decides the architecture.
+\end{itemize}
 
 \section{The Fair Crossover Is a Band, Not a Point}\label{sec:band}
-In four of the eight fair cases, the lighter design switches back and forth over a range of durations.
-The cause lies in how the optimizer adds insulation: in whole 10-layer sub-blankets of 17.6~kg
-(38.8~lb) each. A closed tank then has two ways to survive a slightly longer mission:
+In several cases the lighter design switches back and forth over a range of durations. The cause lies in
+how the optimizer adds insulation: in whole 10-layer sub-blankets of 17.6~kg (38.8~lb) each. A closed
+tank then has two ways to survive a slightly longer mission:
 \begin{itemize}
 \item the passive design adds one more sub-blanket, which lengthens its hold time in a jump;
 \item the partial design keeps the thinner insulation and removes the small remainder with a cooler.
 \end{itemize}
-The passive design climbs a staircase while the active design walks up a ramp. The best
-passive mass jumps; the best active mass rises smoothly. The two keep crossing (Fig.~\ref{fig:band}).
+The passive design climbs a staircase while the active design walks up a ramp. The best passive mass
+jumps; the best active mass rises smoothly. The two keep crossing (Fig.~\ref{fig:band}).
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{fig5_1_fair_band}
-\caption{Mass saved by the best cooled design versus duration, \LHt\ homogeneous bound, fair
-definition, from \texttt{crossover\_band.py} at commit \texttt{0fdfe3e} (1~kg = 2.205~lb).}
-\label{fig:band}
-\end{figure}
+This matters for how the result is reported. A search that bisects on duration returns whichever crossing
+it happens to meet: the second report's search returned 203.7~days for the \LHt\ homogeneous band, which
+runs from \xfairHfirst\ to \xfairHlast~days. Phase~3 therefore reports both edges
+(Section~\ref{sec:bandsearch}). Inside the band the two designs differ by little; before it the passive
+design always wins, and after it the cooled design always wins.
 
-For the \LHt\ homogeneous bound, the curves cross 11 times between 94 and 230~days. Inside this band,
-the passive design is never lighter by more than 0.2~kg (0.5~lb), while the active design is up to
-10~kg (22~lb) lighter. Before 94~days the passive design always wins. After 230~days the active design
-always wins.
-
-This matters for how the result is reported. The current crossover search bisects on duration and returns
-whichever crossing it happens to meet. It returned an interior crossing for \LHt\ (203.7~days), the last
-crossing for the \LOt\ surface bound (228.1~days) and the first for the \LOt\ homogeneous bound
-(316.5~days). A single value from this search is not reliable. The band is.
-
-The band edges also depend on the insulation step. Finer steps make the passive staircase smoother and
-should shrink the band, and continuous thickness may leave a single crossover; that run has not yet been
-made (Section~\ref{sec:nextsteps}). Until it is, the robust statement for \LHt\ is a fair homogeneous
-crossover between about 94 and 230~days, within which the two designs differ by at most 10~kg.
+Finer insulation steps do not make the band go away. With single-layer steps, the \LHt\ homogeneous
+crossover collapses to a single value near 247~days, but the \LOt\ and \LCHf\ homogeneous crossovers
+become wide bands of about 160 to 563 and 142 to 489~days, inside which the two designs differ by less
+than a kilogram. The band is a real feature of the trade: near the crossover, the two strategies are
+nearly equal for a range of durations, and any sub-kilogram detail of the model decides which one wins.
 
 \section{What Sets a Closed-Tank Crossover}\label{sec:sets}
 At fixed insulation, Eq.~(\ref{eq:tstar}) says the crossover is set by the cooler cost or by the hold
 time, whichever comes later. Once the insulation is re-optimized, a second mechanism appears. For \LOt\
 and \LCHf, every fair crossover or band edge equals the hold time of a thinly insulated passive design:
 \begin{itemize}
-\item \LCHf: 156.5~days (surface) and 351.4~days (homogeneous), the hold times with one sub-blanket;
-\item \LOt: the band edges are the hold times with one and two sub-blankets, 116 and 228~days (surface)
-      and 317 and 623~days (homogeneous).
+\item \LCHf: 44.3~days (surface) and 351.4~days (homogeneous), the hold times with one sub-blanket;
+\item \LOt: the band edges are the hold times with one and two sub-blankets, 24.1 and 85.9~days (surface)
+      and 316.5 and 623.4~days (homogeneous).
 \end{itemize}
 At these crossovers the passive design never vents. The real choice is between a little more insulation
 with no cooler and less insulation with a small cooler. The crossover then scales directly with
-$E_{store}$, which is why the closure matters so much for these propellants. It is also why the surface
-values for these propellants inherit the conduction-anchor limit of Section~\ref{sec:limits}. For the \LHt\ surface
-bound, by contrast, the battery fills in 25.4~days, well before the cooler-cost term, so the crossover
-stays near the vented value.
+$E_{store}$, which is why the closure matters so much for these propellants. It is also why the
+per-design anchor moved them so far: a one-blanket design leaks several times more than the passive
+optimum, so its own layer is far thinner (Section~\ref{sec:anchor}).
+
+For \LHt, by contrast, the cooler cost is large. Under the surface bound the battery fills in 25~days,
+before the cooler-cost term, and the crossover stays near the vented value.
 
 \section{Why the Fair Comparison Shortens the Crossover}
-The report-1 definition charged the active design for the whole leak, although a closed tank only needs
-to remove part of it. Once the battery is credited to the partial design, every closed crossover shortens. The
-end of each fair band is 29\% to 49\% shorter than the report-1 value, and the start of the band is up
-to 75\% shorter. However, the report-1 values remain the right comparison for a depot with no end date.
+The report-1 definition charges the active design for the whole leak, although a closed tank only needs to
+remove part of it. Once the battery is credited to the partial design, every closed crossover shortens: the
+fair value, or the end of the fair band, is 32\% to 73\% shorter than the report-1 value. The report-1
+values remain the right comparison for a depot with no end date.
 
 \section{What Dominates the Numbers}
-The cooler-system mass dominates the \LHt\ result. The power system is the largest hardware term of the
-\LHt\ ZBO mass, 63.1 of 255.4~kg (139.1 of 563.0~lb), second only to the insulation, and the controller
-allowance moves the vented
-crossover by 58\% (Table~\ref{tab:ctrl}). The fraction of Carnot, the power-system specific mass and the
-controller factor are all provisional (Section~\ref{sec:prov}). They will move the absolute days more
-than any closure choice except the homogeneous bound.
-
-The tank-wall penalty can remove the closed-tank advantage altogether, and with the placeholder values
-it does: the extra 414~kg (913~lb) of wall outweighs the whole ZBO system (Section~\ref{sec:wallres}). A
-closed tank stores energy only by rising in pressure, and a thicker wall pays for that pressure. Whether
-closing the tank pays therefore depends on $P_{base}$ as much as on the mixing assumption. That is the
-question the next phase has to answer.
+Three things dominate what remains uncertain.
+\begin{itemize}
+\item \textbf{The cost of a watt of lift} for the vented crossover: the fraction of Carnot, the power-system
+      mass and the reject temperature each move it by 17\% to 43\% from its baseline of 57.3~days
+      (Table~\ref{tab:sens}).
+\item \textbf{The cost of a small cooler} for the closed crossovers: a controller allowance or a floor mass
+      roughly doubles the first edge of the \LHt\ band, while the efficiency barely moves it. A credible
+      small-cooler mass is therefore the input that most needs sourcing for closed tanks.
+\item \textbf{The wall.} A tank closed to 3~bar but built for 2~bar carries \wallpenH~kg of extra wall and
+      never pays. Venting at the built-for pressure removes the penalty and keeps months of benefit for
+      oxygen and methane (Table~\ref{tab:pbase}). The vent pressure and $P_{base}$ must be chosen together.
+\end{itemize}

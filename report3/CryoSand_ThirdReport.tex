@@ -1,11 +1,7 @@
 % CryoSand - Third Written Report (MSAE project, San Jose State University)
 % Same layout as the first two reports: Times 12 pt, single spacing, one column, 1 in margins,
 % decimal numbering, each chapter on a new page, front matter in roman numerals.
-%
-% PHASE3.md WP8 scaffold. The chapter files below are the owner's prose, ported from
-% Reports 1-2 into the Report 3 order; every quoted number is to be checked against
-% report3/results_macros.tex (\input below). Search for "% CHECK:" to find the
-% carried-over claims that still need the owner's review and wiring.
+
 \documentclass[12pt,letterpaper,oneside]{report}
 \usepackage[T1]{fontenc}
 \usepackage{mathptmx}                 % Times Roman text and math
@@ -88,7 +84,7 @@ in partial fulfillment of the requirements for the degree\par}
 \vspace{16pt}
 {\fontsize{18}{22}\selectfont\bfseries Vaishanth Srinivasan\par}
 \vspace{16pt}
-{\fontsize{12}{14.5}\selectfont December 2026\par}   % CHECK: confirm Report 3 due date / month
+{\fontsize{12}{14.5}\selectfont December 2026\par}
 \vspace{0.5in}
 {\fontsize{10}{12}\selectfont approved by\par}
 \vspace{0.35in}
@@ -148,8 +144,6 @@ Vaishanth Srinivasan\par
 \clearpage
 
 %================================================================== CHAPTERS
-% PHASE3.md WP8 order. Chapter prose is the owner's (ported from Reports 1-2);
-% numbers are wired to results_macros.tex and stale claims flagged "% CHECK:".
 \pagenumbering{arabic}
 \setcounter{page}{1}
 \input{ch1_introduction.tex}      % 1. Introduction
@@ -173,7 +167,7 @@ Vaishanth Srinivasan\par
   \protect\setlength{\protect\cftchapnumwidth}{7.2em}}
 \input{appA_hand_check.tex}
 \input{appB_derivations.tex}
-\input{appC_parameter_register.tex}
+\input{appC_register.tex}
 \input{appD_test_list.tex}
 
 \end{document}

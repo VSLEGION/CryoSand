@@ -52,13 +52,15 @@ def _probe_surface(prov, c, t_grid) -> None:
         prov(Q_big, t, Design.PARTIAL)
 
 
-def build_cell(p, fluid, env_key, radius, fill, p_vent, t_grid) -> T.SweepCell:
+def build_cell(p, fluid, env_key, radius, fill, p_vent, t_grid,
+               wall_penalty: bool = False) -> T.SweepCell:
     e = S.environment(p, env_key)
     g = S.tank(p, radius, fill)
     labels = dict(propellant=SHORT[fluid], env=env_key, radius=radius, fill=fill,
-                  p_vent=p_vent, p_vent_bar=round(p_vent / 1e5, 3))
+                  p_vent=p_vent, p_vent_bar=round(p_vent / 1e5, 3),
+                  wall_penalty=wall_penalty)
     try:
-        c = S.trade_case(p, fluid, e["T_s"], radius, p_vent, False, None, None,
+        c = S.trade_case(p, fluid, e["T_s"], radius, p_vent, wall_penalty, None, None,
                          q_rad_env=S.radiator_environment_flux(p, env_key))
     except ValueError:                               # radiator net flux <= 0
         return T.SweepCell(labels, None, {}, {}, radiator_cannot_reject=True)
@@ -92,6 +94,9 @@ def main(argv=None) -> None:
     ap.add_argument("--pvent-base", action="store_true", default=True,
                     help="also sweep P_vent = P_base (default on)")
     ap.add_argument("--no-pvent-base", dest="pvent_base", action="store_false")
+    ap.add_argument("--wall-penalty", action="store_true",
+                    help="also add a wall-pressure-penalty-on slice at P_vent = 3 bar "
+                         "(default: penalty off everywhere, the Report 2 baseline)")
     ap.add_argument("--grid", type=int, default=60,
                     help="log-spaced durations 1..3000 d for the band scan (default 60)")
     ap.add_argument("--tol", type=float, default=1.0, help="band mass tolerance [kg] (default 1)")
@@ -109,19 +114,26 @@ def main(argv=None) -> None:
     pvents = [p.P_vent] + ([p.P_base] if a.pvent_base else [])
     t_grid = np.geomspace(1.0 * DAY, 3000.0 * DAY, a.grid)
 
-    combos = [(fl, en, r, fi, pv) for fl in fluids for en in envs
-              for r in radii for fi in fills for pv in pvents]
+    # (p_vent, wall_penalty) slices: penalty always off (Report 2 baseline), plus a
+    # penalty-on slice at P_vent = 3 bar only when asked (PHASE3.md review item 6;
+    # at P_vent = P_base the penalty is zero, so no penalty-on slice is added there).
+    pv_wp = [(pv, False) for pv in pvents]
+    if a.wall_penalty:
+        pv_wp.append((p.P_vent, True))
+
+    combos = [(fl, en, r, fi, pv, wp) for fl in fluids for en in envs
+              for r in radii for fi in fills for (pv, wp) in pv_wp]
     print(f"Sweeping {len(combos)} cells x {len(CLOSURES)} closures x {len(ACTIVE_SETS)} "
           f"definitions = {len(combos) * len(CLOSURES) * len(ACTIVE_SETS)} rows "
           f"(band grid {a.grid}).")
 
     frames, t0 = [], time.time()
-    for i, (fl, en, r, fi, pv) in enumerate(combos, 1):
+    for i, (fl, en, r, fi, pv, wp) in enumerate(combos, 1):
         try:
-            cell = build_cell(p, fl, en, r, fi, pv, t_grid)
+            cell = build_cell(p, fl, en, r, fi, pv, t_grid, wp)
             df = T.sweep([cell], CLOSURES, ACTIVE_SETS, t_grid, tol_kg=a.tol)
         except (LiquidFullError, ValueError):        # unexpected mid-sweep anchor failure
-            cell = build_cell(p, fl, en, r, fi, pv, t_grid)
+            cell = build_cell(p, fl, en, r, fi, pv, t_grid, wp)
             cell.liquid_full[UllageClosure.SURFACE] = True
             df = T.sweep([cell], CLOSURES, ACTIVE_SETS, t_grid, tol_kg=a.tol)
         frames.append(df)

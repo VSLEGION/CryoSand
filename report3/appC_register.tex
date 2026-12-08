@@ -1,0 +1,54 @@
+%=====================================================================
+\chapter{Parameter Register}\label{app:register}
+
+Every model input lives in one register file. Each entry carries a value, a unit, a status and a source;
+every provisional entry that drives the crossover also carries a range, and those ranges are the
+sensitivity band of Section~\ref{sec:sens}. \emph{Sourced} entries come from a cited document;
+\emph{provisional} entries are design points still to be confirmed against a primary source.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{3.2cm}@{}}
+\caption{Parameter register (SI units).}\label{tab:register}\\
+\toprule
+Parameter & Value & Range & Status & Basis\\
+\midrule
+\endfirsthead
+\toprule
+Parameter & Value & Range & Status & Basis\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{5}{@{}l}{\emph{Insulation and outer surface}}\\
+MLI effective conductivity & $3\times10^{-5}$ W/(m$\cdot$K) & $10^{-5}$ to $10^{-4}$ & provisional & MLI literature; installed blankets about twice laboratory values\\
+MLI thickness per 30 layers & 0.025 m & 0.015 to 0.040 & provisional & 8 to 20 layers per cm\\
+MLI areal density per layer & 0.02 kg/m$^2$ & -- & sourced & Plachta and Kittel~\cite{plachta2003}\\
+Outer cover $\alpha_s$ / $\varepsilon$ & 0.32 / 0.86 & -- & provisional & Beta-cloth class\\
+Strut conductance & 0.005 W/K & 0.001 to 0.01 & provisional & Composite and titanium supports\\
+Strut scaling exponent & 0 & 0 to 2 & provisional & Constant at baseline\\
+Foam conductivity / thickness & $3\times10^{-4}$ W/(m$\cdot$K) / 0 m & $10^{-4}$ to $10^{-3}$ / 0 to 0.05 & provisional & Spray-on foam; off at baseline\\
+\multicolumn{5}{@{}l}{\emph{Cryocooler, power and radiator}}\\
+Fraction of Carnot, \LHt & 0.075 & 0.05 to 0.10 & provisional & Surveys~\cite{strobridge1974,radebaugh2004}\\
+Fraction of Carnot, \LOt\ and \LCHf & 0.20 & 0.15 to 0.25 & provisional & Surveys~\cite{strobridge1974,radebaugh2004}\\
+Reject temperature & 300 K & 250 to 350 & provisional & Design choice; an optimum exists\\
+Controller factor & 0 & 0 to 1.4 & provisional & 1.4 in~\cite{plachta2002}\\
+Cooler floor mass & 0 kg & 0 to 20 & provisional & Off at baseline\\
+Power-system specific mass & 0.025 kg/W & 0.01 to 0.05 & provisional & About 40 W/kg\\
+Radiator areal density & 5 kg/m$^2$ & 3 to 12 & provisional & Sweep range\\
+Radiator emissivity & 0.9 & 0.79 to 0.92 & provisional & Radiator coatings\\
+Radiator temperature & 300 K & 250 to 350 & provisional & Equal to the reject temperature\\
+Sink temperature & 4 K & -- & provisional & Deep space\\
+Radiator absorptance, view factors & 0 & -- & provisional & Environment load off\\
+\multicolumn{5}{@{}l}{\emph{Tank structure}}\\
+Material strength $\sigma_{allow}$ & 170 MPa & 100 to 300 & provisional & Aluminum alloy\\
+Wall density & 2,800 kg/m$^3$ & 2,600 to 2,850 & provisional & Aluminum alloy\\
+Safety factor & 2.0 & 1.5 to 2.5 & provisional & Burst factor\\
+Minimum gauge & 0.002 m & 0.001 to 0.003 & provisional & Manufacturing limit\\
+Built-for pressure $P_{base}$ & 200 kPa & 101 to 300 & provisional & To be set by the mission\\
+Wall conductivity (check only) & 10 W/(m$\cdot$K) & -- & provisional & Deliberately low\\
+\multicolumn{5}{@{}l}{\emph{Benchmark preset}~\cite{plachta2003}}\\
+Environment temperature & 243 K & -- & sourced & \cite{plachta2003}\\
+Reject temperature & 273 K & -- & sourced & \cite{plachta2003}\\
+Controller factor & 1.4 & -- & sourced & \cite{plachta2003}\\
+MLI degradation factor & 1.8 & -- & sourced & \cite{plachta2003}\\
+\end{longtable}}

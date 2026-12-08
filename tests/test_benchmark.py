@@ -2,6 +2,7 @@
 assumptions correctly and yields a finite vented crossover for each propellant.
 CoolProp-backed."""
 import dataclasses
+import math
 
 import pytest
 
@@ -25,8 +26,11 @@ def test_pk2003_case_applies_the_preset():
     assert c.T_reject == S._v(pk["T_reject"])
     assert c.controller_factor == S._v(pk["controller_factor"])
     assert c.k_eff == pytest.approx(base.k_eff * S._v(pk["mli_degradation"]))
-    # geometry and the other economics are untouched
-    assert c.A == base.A and c.s_pow == base.s_pow and c.eta_carnot == base.eta_carnot
+    # geometry is now the P&K tank body (a sphere, length 0) so the comparison is
+    # like-for-like; A = 4 pi r^2 = pi d^2. The economics are untouched.
+    d = S._v(pk["geometry"]["Oxygen"]["diameter_m"])
+    assert c.A == pytest.approx(math.pi * d * d)
+    assert c.s_pow == base.s_pow and c.eta_carnot == base.eta_carnot
 
 
 def test_pk2003_vented_crossover_is_finite_for_all_fluids():

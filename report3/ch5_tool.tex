@@ -1,18 +1,12 @@
-%% ===========================================================================
-%% CHECK (PHASE3.md WP8): ported from Report 2, Ch. 4 (The Tool) for Report 3. Prose is the owner's.
-%% Re-verify every quoted number against results_macros.tex (\input in the main file).
-%% app pages now include Crossover Map and Validation; GUI screenshots carried over (gui_*.jpg).
-%% Reconcile figure/ref keys with report3/figures/.
-%% ===========================================================================
 %=====================================================================
 \chapter{The Interactive Tool: Experimenting with the Trade}\label{ch:tool}
 
-\emph{This chapter describes how the application is built and what each page shows. It starts with
-\texttt{streamlit run cryosand/app/streamlit\_app.py}.}
+\emph{This chapter describes how the application is built and what each page shows. The command
+\texttt{streamlit run cryosand/app/streamlit\_app.py} starts it.}
 
-A trade study is only as useful as the questions it lets a designer ask. CryoSand now runs as a three-page
-interactive application, built with Streamlit and Plotly, in which every number and plot updates as the
-user changes the case.
+A trade study is only as useful as the questions it lets a designer ask. CryoSand runs as an interactive
+application, built with Streamlit and Plotly, in which every number and plot updates as the user changes
+the case. Phase~2 built the first three pages; Phase~3 added a crossover-map page and a validation page.
 
 \section{Architecture: No Physics in the Interface}
 The application holds no physics. The sidebar turns the user's inputs into one frozen case. A compute layer
@@ -31,7 +25,7 @@ This matters because the application and the report cannot disagree: they call t
 automated test checks that the home page shows the vented crossover of 57.3~days at the baseline
 (Chapter~\ref{ch:verif}).
 
-\section{Three Pages, One Heat Path}
+\section{Five Pages, One Heat Path}
 The pages follow the heat the way the model does, from the whole case down to the tank and then the
 hardware.
 \begin{itemize}
@@ -47,8 +41,16 @@ hardware.
       the heat leak versus the number of sub-blankets, split into blanket and strut paths; the mass
       versus the number of sub-blankets, with the optima marked; the specific power versus cold-end
       temperature; and the active mass versus radiator temperature.
+\item \textbf{Crossover Map} answers ``where does closing the tank pay?'' It draws $t^*$ over tank
+      radius and environment for the chosen propellant, closure and definition, with a difference map
+      of the two closed bounds. Hovering a cell shows the designs, the band edges and any flags. The page
+      reads the latest saved sweep, so it opens instantly.
+\item \textbf{Validation} answers ``do the bounds bracket a real tank?'' For each measured data set it
+      overlays the pressure history on both bounds at the test's own heat input, and it compares the
+      predicted MHTB heat flux and boil-off with the measurements. Until the data are entered, the page
+      says so (Section~\ref{sec:validation}).
 \end{itemize}
-The last plot shows that an optimum radiator temperature exists, near 263~K (473~\degR) for the
+The last plot of the Insulation and Cooler page shows that an optimum radiator temperature exists, near 263~K (473~\degR) for the
 baseline. The trade itself still holds the radiator at 300~K (540~\degR); optimizing it is left for
 later.
 

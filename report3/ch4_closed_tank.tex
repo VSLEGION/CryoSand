@@ -1,18 +1,13 @@
-%% ===========================================================================
-%% CHECK (PHASE3.md WP8): ported from Report 2, Ch. 3 (Model Extensions) for Report 3. Prose is the owner's.
-%% Re-verify every quoted number against results_macros.tex (\input in the main file).
-%% now includes D1 (per-design conduction anchor) and D3 (vent at P_base). Hold-time/closed-crossover numbers: \thomH,\tcondH,\xfairH,\xventH etc.
-%% Reconcile figure/ref keys with report3/figures/.
-%% ===========================================================================
 %=====================================================================
-\chapter{Model Extensions: Pricing a Closed Tank Fairly}\label{ch:ext}
+\chapter{Pricing a Closed Tank Fairly}\label{ch:ext}
 
-\emph{Layers L0 to L5 are unchanged from the first report~\cite{srinivasan2026}, and all fluid
-properties still come from CoolProp~\cite{bell2014}. This chapter covers only what changed: how a closed
-tank is priced in the trade.}
+\emph{Layers L0 to L5 of Chapter~\ref{ch:model} are unchanged, and all fluid properties still come
+from CoolProp~\cite{bell2014}. This chapter covers how a closed tank is priced in the trade. Sections
+\ref{sec:onecooler} to \ref{sec:options} were built in Phase~2; Sections \ref{sec:anchor} and
+\ref{sec:bandsearch} in Phase~3.}
 
-\section{One Cryocooler Mass Model}
-In the first phase, two parts of the code priced the cryocooler differently. One used a constant mass
+\section{One Cryocooler Mass Model}\label{sec:onecooler}
+In Phase~1, two parts of the code priced the cryocooler differently. One used a constant mass
 per watt; the other used the Strobridge correlation~\cite{strobridge1974}. Every reported number came
 from the second, but two answers to the same question is one too many. CryoSand now uses one model wherever a
 number is reported:
@@ -136,16 +131,17 @@ internal pressure. The penalty is off by default, because the structural values 
 
 \textbf{Liquid-full flag.} A nearly full closed tank can fill with liquid before it reaches the vent
 pressure~\cite{srinivasan2026}. Such a case is now flagged in the results instead of stopping the run. At
-90\% fill this never happens for the baseline; at 95\% fill, the homogeneous bound of the baseline \LHt\
-tank is flagged.
+90\% fill this never happens for the baseline; at 95\% fill the homogeneous bound is flagged for all three
+propellants, so the crossover map of Section~\ref{sec:map} uses 90\% fill.
 
 \section{Model Options}\label{sec:options}
-Three options prepare the model for the crossover map and the validation case
-(Table~\ref{tab:options}).
+Six options prepare the model for the crossover map, the sensitivity study and the validation case
+(Table~\ref{tab:options}). Each defaults to the value that reproduces the baseline, so none changes a
+result unless it is switched on.
 
 \begin{table}[H]
 \centering
-\caption{Model options added in this phase.}
+\caption{Model options added in Phases 2 and 3.}
 \label{tab:options}
 \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{5.6cm}@{}}
 \toprule
@@ -155,11 +151,73 @@ Controller mass & $m_{ctrl} = k_{ctrl}\, m_{cool}$, in Eq.~(\ref{eq:mcool}) & $k
   in~\cite{plachta2002}\\
 Strut scaling & $G_{strut} = G_{ref}\,(r/r_{ref})^k$ & $k = 0$, so $G_{strut} = 0.005$~W/K
   (0.0095~Btu/(h$\cdot^{\circ}$F))\\
-Foam layer & $R_{foam} = \delta_{foam}/(k_{foam} A)$, in series with the MLI & $\delta_{foam} = 0$\\
+Foam layer & $R_{foam} = \delta_{foam}/(k_{foam} A)$, in series with the MLI; no mass term &
+  $\delta_{foam} = 0$\\
+Radiator environment load & $q_{net} = \varepsilon_{rad}\sigma(T_{rad}^4 - T_{sink}^4) - q_{env,rad}$, with
+  $q_{env,rad}$ from the L0 fluxes & Radiator absorptance and view factors 0, so
+  $q_{env,rad} = 0$\\
+Cooler floor mass & $m_{cool} = \max(m_{floor},\ \text{Eq.~(\ref{eq:mcool})})$ & $m_{floor} = 0$\\
+Efficiency by size & $\eta(\Qd_{lift})$ from a register table of survey points & No points, so $\eta$ is
+  constant\\
 \bottomrule
 \end{tabular}
 \end{table}
 
 Strut scaling lets the strut path grow with tank size when the radius is swept. The foam layer is needed
-for the MHTB validation case, whose tank carries a foam substrate under the MLI~\cite{martin2001}. With
-the pricing settled, the next chapter turns to the tool that puts it in a designer's hands.
+for the MHTB validation case, whose tank carries a foam substrate under the MLI~\cite{martin2001}. It has
+no mass term yet, so it can only shorten a leak; it is not used in any reported result. The radiator
+environment load lets the radiator see the Earth and the Sun, as the tank does. The floor mass stands for
+the fact that a small cooler cannot shrink in proportion to its lift: the surveys of
+Section~\ref{sec:lit-cooler} show that coolers near 1~W are far less efficient than large ones, which
+the efficiency-by-size option will capture once its survey points are entered.
+
+\section{The Conduction Anchor, Solved per Design}\label{sec:anchor}
+The surface bound needs one number: the layer fraction $f = m_{surf}/m_l$. A layer that is too thin makes
+the tank vent almost at once; a layer that holds all the liquid is the homogeneous bound. The application lets
+the user sweep $f$; the trade needs one physically motivated value, the conduction anchor, introduced in
+Phase~2.
+
+The anchor asks how thick a layer pure conduction could warm. Heat entering the top of a still liquid
+penetrates a depth that grows with the square root of time~\cite{carslaw1959}. For a constant flux into a
+semi-infinite body, the mass that takes up the heat is
+\begin{equation}
+m_{surf}(t) = \tfrac12\,\rho_l\,A_{int}\sqrt{\pi\,\alpha_l\,t},
+\qquad f(t) = \frac{m_{surf}(t)}{m_l},
+\label{eq:anchor}
+\end{equation}
+with $\alpha_l$ the thermal diffusivity of the liquid and $A_{int}$ the interface area.
+
+The layer keeps growing until the tank reaches the vent pressure, so the anchor is the layer at the hold
+time itself. That gives a fixed-point problem for a passive design with leak $\Qd_{leak}$:
+\begin{equation}
+E_{surf}\big(f(t_{hold})\big) = \Qd_{leak}\, t_{hold}.
+\label{eq:anchorfix}
+\end{equation}
+
+In Phase~2 this equation was solved once per run, at the leak of the passive optimum, and the resulting
+$E_{store}$ was credited to every design. That was too generous to thin insulation. A design with a larger
+leak reaches the vent pressure sooner, so its layer has less time to grow and stores less energy.
+Phase~3 therefore solves Eq.~(\ref{eq:anchorfix}) for each design's own leak. The partial design is the
+one exception: its tank reaches the vent pressure only at mission end $t$, so its layer grows for the
+whole mission, and its lift and stored energy are found together:
+\begin{equation}
+x_k = \Qd_{leak} - \frac{E_{surf}\big(f(t)\big)}{t}.
+\label{eq:anchorpartial}
+\end{equation}
+The layer fraction is capped at 1, where the surface bound equals the homogeneous bound, and the
+homogeneous bound needs no anchor at all. Appendix~\ref{app:deriv} gives the derivation.
+
+\section{Reporting a Crossover as a Band}\label{sec:bandsearch}
+Chapter~\ref{ch:disc} shows that the lighter design can switch back and forth over a range of durations,
+because insulation comes in whole sub-blankets. A search that bisects on duration then returns whichever
+crossing it meets. Phase~3 replaces it. The trade scans 1,500 log-spaced durations from 1 to 3,000 days,
+refines every sign change by bisection, and reports:
+\begin{itemize}
+\item the first and last duration at which the active side wins, and the number of switches;
+\item the largest lead of each side inside the band;
+\item a status: \emph{single}, \emph{band}, \emph{active from start} (the cooled design wins at the
+      shortest duration scanned), or \emph{liquid-full} (the tank fills with liquid before it vents).
+\end{itemize}
+A flag also marks any optimum that sits at the thinnest or thickest insulation the optimizer allows.
+
+With the pricing settled, the next chapter turns to the tool that puts it in a designer's hands.

@@ -1,8 +1,8 @@
-  100/108 cells  (104s)
-  108/108 cells  (113s)
+  162/162 cells  (197s)
 
-Done: 648 rows in 113s.
-Flagged cells (liquid-full / radiator): 108 of 648 rows.
-Status counts: {'single': 514, 'liquid_full': 108, 'band': 26}
+Done: 972 rows in 197s.
+Flagged cells (liquid-full / radiator): 216 of 972 rows.
+Status counts: {'single': 634, 'liquid_full': 216, 'active_from_start': 96, 'band': 26}
+Saved 20261206-181140_phase3_grid.json and .csv in runs/.
 
 [exited with code 0]

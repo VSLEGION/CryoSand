@@ -158,9 +158,11 @@ def environment(p: Params, key: str) -> dict:
 
 
 # ------------------------------------------------------------------ tank ---
-def tank(p: Params, radius: float | None = None, fill: float | None = None) -> TankGeometry:
+def tank(p: Params, radius: float | None = None, fill: float | None = None,
+         length: float | None = None) -> TankGeometry:
     r = p.radius if radius is None else radius
-    return TankGeometry(radius=r, length=p.length_over_radius * r,
+    return TankGeometry(radius=r,
+                        length=(p.length_over_radius * r if length is None else length),
                         wall_thickness=p.wall_thickness, wall_material="Al6061",
                         fill_fraction=p.fill if fill is None else fill)
 
@@ -191,10 +193,10 @@ def trade_case(p: Params, fluid: str, T_s: float, radius: float | None = None,
                p_vent: float | None = None, wall_penalty: bool = False,
                controller_factor: float | None = None,
                layers_per_step: int | None = None,
-               q_rad_env: float = 0.0) -> TradeCase:
+               q_rad_env: float = 0.0, length: float | None = None) -> TradeCase:
     P_vent = p.P_vent if p_vent is None else p_vent
     cf = p.controller_factor if controller_factor is None else controller_factor
-    g = tank(p, radius)
+    g = tank(p, radius, length=length)
     A = g.surface_area
     s = saturated(fluid, p)
     R_foam = p.foam_thickness / (p.foam_k * A) if p.foam_thickness > 0.0 else 0.0
@@ -235,13 +237,21 @@ def pk2003_case(p: Params, fluid: str) -> TradeCase:
       * their MLI flux degradation factor applied to k_eff, i.e. to the flux
         (not to sourced Lockheed coefficients).
 
-    Everything else -- geometry, eta_carnot, specific masses, radiator
-    temperature -- stays at the register value. Raises KeyError if the register
-    has no pk2003 block."""
+    eta_carnot, specific masses and radiator temperature stay at the register
+    value. The tank body is the one the benchmark crossover was read at
+    (pk2003.geometry: a sphere, length = 0, by diameter) so the comparison is
+    like-for-like; absent a geometry entry it falls back to the baseline tank.
+    Raises KeyError if the register has no pk2003 block."""
     if not p.pk2003:
         raise KeyError("register has no pk2003 block (PHASE3.md WP4 benchmark)")
     pk = p.pk2003
-    c = trade_case(p, fluid, _v(pk["T_env"]), controller_factor=_v(pk["controller_factor"]))
+    radius = length = None
+    geom = pk.get("geometry", {}).get(fluid)
+    if geom:
+        radius = _v(geom["diameter_m"]) / 2.0
+        length = 0.0 if geom.get("shape") == "sphere" else None
+    c = trade_case(p, fluid, _v(pk["T_env"]), radius=radius, length=length,
+                   controller_factor=_v(pk["controller_factor"]))
     return dataclasses.replace(c, k_eff=c.k_eff * _v(pk["mli_degradation"]),
                                T_reject=_v(pk["T_reject"]))
 
