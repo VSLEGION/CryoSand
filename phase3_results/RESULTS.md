@@ -7,10 +7,9 @@ Canonical machine-readable source: [`results.json`](results.json). Every figure 
 [`figures/`](figures/); every number is also a LaTeX macro in
 [`results_macros.tex`](results_macros.tex).
 
-> **Draft status.** Figures carry a DRAFT watermark only because the working tree
-> is uncommitted (Gate C needs a clean tree). The physics and numbers are final —
-> committing and rerunning `make_figures.py` **without** `--draft` yields identical,
-> un-watermarked outputs with no other change.
+> **Clean build.** Regenerated from a clean, committed tree with
+> `make_figures.py` (no `--draft`): Gate C passes, figures carry **no watermark**,
+> `GateStatus` = "clean, committed". These are the publication outputs.
 
 ## What changed in this review pass
 

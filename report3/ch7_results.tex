@@ -260,10 +260,10 @@ baseline.}
 \section{Benchmark Against Plachta and Kittel}\label{sec:bench}
 Plachta and Kittel report the duration at which ZBO and passive storage weigh the same for several tank
 sizes. The body of their report gives 5~days for \LOt\ and 8.5~days for \LCHf\ in a 2.2~m (7.2~ft) diameter
-tank, and 64~days for \LHt\ in a 3.3~m (10.8~ft) tank~\cite{plachta2003}. Their conference paper summarizes
-the results across tank sizes as about one week for oxygen, two weeks for methane and two months for
-hydrogen~\cite{plachta2002} (Section~\ref{sec:lit-zbo}); the tank-specific values are the ones compared
-here. CryoSand was run on spheres of
+tank, and 64~days for \LHt\ in a 3.3~m (10.8~ft) tank~\cite{plachta2003}. The conference version of the same
+study summarizes the results across tank sizes as about one week for oxygen, two weeks for methane and
+two months for hydrogen~\cite{plachta2002} (Section~\ref{sec:lit-zbo}); the tank-specific values from
+the body of the report are the ones compared here. CryoSand was run on spheres of
 those diameters under their assumptions: a 243~K (437~\degR) environment, heat rejected at 273~K
 (491~\degR), a controller factor of 1.4 and an MLI heat flux 1.8 times the nominal value
 (Table~\ref{tab:bench}, Fig.~\ref{fig:bench}).
@@ -300,19 +300,9 @@ other propellants~\cite{plachta2003}. The two \LOt/\LCHf\ designs also sit at th
 edge, which shortens their crossovers.
 
 \section{The Crossover Map}\label{sec:map}
-Figure~\ref{fig:map} is the first crossover map: $t^*$ over tank radius (1, 2 and 4~m) and environment for
-each propellant, under each closure, with the difference between the two closed bounds in the last
-column. Figure~\ref{fig:radius} gives the vented crossover over a continuous range of radii.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{fig8_crossover_map}
-\caption{Crossover map at 90\% fill and 3~bar, fair definition: vented, surface and homogeneous $t^*$ over
-radius and environment, and the homogeneous-minus-surface difference. Cells show days; bands show both
-edges. The map uses a coarser duration grid than Table~\ref{tab:tstar}, so its band edges are
-approximate.}
-\label{fig:map}
-\end{figure}
+Figure~\ref{fig:radius} gives the vented crossover over a continuous range of radii. Figure~\ref{fig:map}
+is the first crossover map: $t^*$ over tank radius (1, 2 and 4~m) and environment for each propellant,
+under each closure, with the difference between the two closed bounds in the last column.
 
 \begin{figure}[H]
 \centering
@@ -335,3 +325,13 @@ Three patterns stand out.
       difference ranges from about 50 to about 1,400~days across the map, and it is largest for large
       \LCHf\ and \LOt\ tanks far from the Earth.
 \end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig8_crossover_map}
+\caption{Crossover map at 90\% fill and 3~bar, fair definition: vented, surface and homogeneous $t^*$ over
+radius and environment, and the homogeneous-minus-surface difference. Cells show days; bands show both
+edges. The map uses a coarser duration grid than Table~\ref{tab:tstar}, so its band edges are
+approximate.}
+\label{fig:map}
+\end{figure}

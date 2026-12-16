@@ -567,55 +567,84 @@ try:
                               else f"{fmt_days(a_)}-\n{fmt_days(z_)}")
         return val, note
 
-    # Readable, short environment labels for the axis ticks (item 7).
     SHORTENV = {"leo": "LEO", "deep": "Deep", "mars": "Mars"}
     envlab = [SHORTENV.get(en, en) for en in MAP_ENVS]
-    ncol = len(CLOSURE_ORDER) + 1
-    fig, axes = plt.subplots(len(FLUIDS), ncol, figsize=(2.6 * ncol, 2.4 * len(FLUIDS)),
-                             squeeze=False)
+
+    def _ink(rgba):
+        r_, g_, b_ = rgba[:3]
+        return INK if (0.299 * r_ + 0.587 * g_ + 0.114 * b_) > 0.55 else "white"
+
+    def _cells(ax, ylabels=True):
+        ax.grid(False)
+        for sp in ax.spines.values():
+            sp.set_visible(False)
+        ax.set_xticks(range(len(MAP_ENVS)), envlab, fontsize=8)
+        ax.set_yticks(range(len(MAP_RADII)), [f"{r:g}" for r in MAP_RADII] if ylabels
+                      else [""] * len(MAP_RADII), fontsize=8)
+        ax.tick_params(length=0)
+
+    # Explicit grid: three closures, their colorbar, a spacer, the difference panel and its
+    # colorbar, so no colorbar sits on top of a panel.
+    fig = plt.figure(figsize=(11.0, 7.4))
+    gs = fig.add_gridspec(len(FLUIDS), 7, width_ratios=[1, 1, 1, 0.06, 0.42, 1, 0.06],
+                          wspace=0.12, hspace=0.42, left=0.08, right=0.925, top=0.95, bottom=0.07)
     for pi, f in enumerate(FLUIDS):
         dp = dmap[dmap["propellant"] == SHORT[f]]
         gvals = {clo: grid_vals(dp, clo.name.lower()) for clo in CLOSURE_ORDER}
-        # PER-ROW colour scale (item 7): each propellant spans a very different t*
-        # range (LH2 ~50-230 d, LO2/LCH4 ~2-5 d); a shared scale washes the dense
-        # cryogens out. vmax is that propellant's 95th percentile across closures.
+        # Per-row colour scale: each propellant spans a very different t* range.
         allvals = np.concatenate([gvals[clo][0].ravel() for clo in CLOSURE_ORDER])
         fin = allvals[np.isfinite(allvals)]
         vmax = float(np.nanpercentile(fin, 95)) if fin.size else 1.0
+        cmap = plt.get_cmap("viridis")
         im = None
         for ci, clo in enumerate(CLOSURE_ORDER):
             val, note = gvals[clo]
-            ax = axes[pi][ci]
+            ax = fig.add_subplot(gs[pi, ci])
             im = ax.imshow(np.ma.masked_invalid(val), origin="lower", aspect="auto",
-                           cmap="viridis", vmin=0, vmax=vmax)
-            ax.set_facecolor("0.8")
-            ax.set_xticks(range(len(MAP_ENVS)), envlab, fontsize=8)
-            ax.set_yticks(range(len(MAP_RADII)), [f"{r:g}" for r in MAP_RADII], fontsize=8)
+                           cmap=cmap, vmin=0, vmax=vmax)
+            ax.set_facecolor("0.85")
+            _cells(ax, ylabels=(ci == 0))
             if ci == 0:
                 ax.set_ylabel(f"{LABEL[f]}\nradius [m]", fontsize=9)
-            ax.set_title(clo.name.lower(), fontsize=9)
+            if pi == 0:
+                ax.set_title(clo.name.lower(), fontsize=10)
             for i in range(len(MAP_RADII)):
                 for j in range(len(MAP_ENVS)):
-                    ax.text(j, i, note[i][j], ha="center", va="center", fontsize=6.5, color="white")
-        # one colorbar per propellant row, so each row's scale is legible
-        fig.colorbar(im, ax=axes[pi][:len(CLOSURE_ORDER)].tolist(), fraction=0.025, pad=0.02,
-                     label=f"{LABEL[f]} $t^*$ [d]")
+                    v = val[i, j]
+                    col = _ink(cmap(min(v / vmax, 1.0))) if np.isfinite(v) else INK
+                    ax.text(j, i, note[i][j].replace("-\n", "\u2013") + ("" if not np.isfinite(v)
+                            or note[i][j].endswith(" d") else " d"),
+                            ha="center", va="center", fontsize=7, color=col)
+        cb = fig.colorbar(im, cax=fig.add_subplot(gs[pi, 3]))
+        cb.set_label(f"{LABEL[f]} $t^*$ [d]", fontsize=8)
+        cb.ax.tick_params(labelsize=7)
+        cb.outline.set_visible(False)
         diff = gvals[UC.HOMOGENEOUS][0] - gvals[UC.SURFACE][0]
         dmax = float(np.nanmax(np.abs(diff))) if np.isfinite(diff).any() else 1.0
-        axd = axes[pi][-1]
-        imd = axd.imshow(np.ma.masked_invalid(diff), origin="lower", aspect="auto", cmap="coolwarm",
+        cmd = plt.get_cmap("coolwarm")
+        axd = fig.add_subplot(gs[pi, 5])
+        imd = axd.imshow(np.ma.masked_invalid(diff), origin="lower", aspect="auto", cmap=cmd,
                          vmin=-dmax, vmax=dmax)
-        axd.set_facecolor("0.8")
-        axd.set_xticks(range(len(MAP_ENVS)), envlab, fontsize=8)
-        axd.set_yticks(range(len(MAP_RADII)), [f"{r:g}" for r in MAP_RADII], fontsize=8)
-        axd.set_title("hom $-$ surf [d]", fontsize=9)
+        axd.set_facecolor("0.85")
+        _cells(axd, ylabels=False)
+        if pi == 0:
+            axd.set_title("homogeneous $-$ surface", fontsize=10)
         for i in range(len(MAP_RADII)):
             for j in range(len(MAP_ENVS)):
                 v = diff[i, j]
-                axd.text(j, i, "" if not np.isfinite(v) else f"{v:+.0f}", ha="center",
-                         va="center", fontsize=6.5)
-        fig.colorbar(imd, ax=[axd], fraction=0.045, pad=0.04)
-    save(fig, "fig8_crossover_map")
+                if np.isfinite(v):
+                    axd.text(j, i, f"{v:+.0f} d", ha="center", va="center", fontsize=7,
+                             color=_ink(cmd(0.5 + 0.5 * v / dmax)))
+        cbd = fig.colorbar(imd, cax=fig.add_subplot(gs[pi, 6]))
+        cbd.set_label("difference [d]", fontsize=8)
+        cbd.ax.tick_params(labelsize=7)
+        cbd.outline.set_visible(False)
+    if WATERMARK:
+        fig.text(0.5, 0.5, WATERMARK, fontsize=60, color="0.82", ha="center", va="center",
+                 rotation=28, alpha=0.5, zorder=1000)
+    fig.savefig(OUT / "fig8_crossover_map.pdf")   # no tight_layout: the grid above sets the spacing
+    fig.savefig(OUT / "fig8_crossover_map.png")
+    plt.close(fig)
 except Exception as exc:  # noqa: BLE001
     print("WARNING: crossover map skipped:", exc)
     results["crossover_map_rows"] = 0

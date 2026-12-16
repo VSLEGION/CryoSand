@@ -30,4 +30,4 @@
 [30] S. Cai, Z. Wang, S. Wang, P. Perdikaris, and G. E. Karniadakis, “Physics-informed neural networks for heat transfer problems,” J. Heat Transfer, vol. 143, no. 6, Jun. 2021, Art. no. 060801, doi: 10.1115/1.4050542.
 [31] I. H. Bell, J. Wronski, S. Quoilin, and V. Lemort, “Pure and pseudo-pure fluid thermophysical property evaluation and the open-source thermophysical property library CoolProp,” Ind. Eng. Chem. Res., vol. 53, no. 6, pp. 2498–2508, Feb. 2014, doi: 10.1021/ie4033999.
 [32] H. S. Carslaw and J. C. Jaeger, Conduction of Heat in Solids, 2nd ed. Oxford, U.K.: Oxford Univ. Press, 1959.
-[33] D. Plachta and P. Kittel, “An updated zero boil-off cryogenic propellant storage analysis applied to upper stages or depots in an LEO environment,” NASA Glenn Research Center, Cleveland, OH, USA, Tech. Rep. NASA/TM-2003-211691, Jun. 2003.
+[33] D. Plachta and P. Kittel, “An updated zero boil-off cryogenic propellant storage analysis applied to upper stages or depots in an LEO environment,” NASA Glenn Research Center, Cleveland, OH, USA, Tech. Rep. NASA/TM-2003-211691, Jun. 2003. (Also published as AIAA Paper 2002-3589.)

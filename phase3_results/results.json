@@ -1,11 +1,9 @@
 {
   "property_source": "CoolProp",
   "gate": {
-    "git_dirty": true,
-    "draft": true,
-    "problems": [
-      "git tree is dirty: commit before writing report outputs (PHASE3.md Gate C needs git_dirty = false)"
-    ]
+    "git_dirty": false,
+    "draft": false,
+    "problems": []
   },
   "environments": {
     "LEO 400 km": {
